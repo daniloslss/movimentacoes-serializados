@@ -1,0 +1,2797 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movimentação de Serializados</title>
+
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Barra de rolagem sutil */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Coluna fixa em tabelas largas */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ==================== HEADER CORPORATIVO ==================== -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Marca -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+          <i data-lucide="boxes" class="w-4 h-4 text-indigo-300"></i>
+        </div>
+        <div class="leading-tight truncate">
+          <h1 class="font-bold text-sm sm:text-base tracking-tight text-white truncate">Movimentação de Serializados</h1>
+        </div>
+      </div>
+
+      <!-- Ações Principais -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openUploadModal('single')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer">
+          <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+          <span>Novo Upload Atlas</span>
+        </button>
+
+        <!-- Menu Mais Opções -->
+        <div class="relative" id="headerMenuWrap">
+          <button onclick="toggleHeaderMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="Mais opções">
+            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          </button>
+          <div id="headerMenu" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+            <button onclick="openUploadModal('compare'); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium">
+              <i data-lucide="git-compare" class="w-4 h-4 text-indigo-600"></i> Comparar 2 Arquivos
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button onclick="exportBackupJSON(); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4 text-slate-500"></i> Exportar Backup (.json)
+            </button>
+            <button onclick="document.getElementById('importBackupInput').click(); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
+              <i data-lucide="folder-up" class="w-4 h-4 text-slate-500"></i> Importar Backup (.json)
+            </button>
+            <input type="file" id="importBackupInput" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== BARRA DE CONTEXTO (OPERAÇÃO, DATAS & ESCOPO DE ESTADO) ==================== -->
+  <section id="contextBar" class="hidden bg-white border-b border-slate-200">
+    <!-- Barra de Seleção de Operação -->
+    <div class="border-b border-slate-100 bg-slate-50/70">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-slate-500 font-semibold mr-1 flex items-center gap-1">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-indigo-600"></i>
+            Operação:
+          </span>
+          <div id="operationPills" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <span id="opSummaryHint" class="text-[11px] text-slate-500 hidden sm:inline"></span>
+      </div>
+    </div>
+
+    <div id="dateScopeRow" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+      <!-- Seletores de Datas -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-slate-500 font-medium">Base Anterior (D-1):</span>
+          <select id="selectPrevDate" onchange="onDateSelectionChange()" class="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"></select>
+        </div>
+        <i data-lucide="arrow-right" class="w-4 h-4 text-slate-400 hidden sm:block"></i>
+        <div class="flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-200 rounded-lg px-2.5 py-1.5">
+          <span class="text-indigo-700 font-medium">Base Atual (D):</span>
+          <select id="selectCurrDate" onchange="onDateSelectionChange()" class="bg-transparent font-semibold text-indigo-950 focus:outline-none cursor-pointer"></select>
+        </div>
+      </div>
+
+      <!-- Escopo de Estado -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="text-slate-500 font-medium mr-1">Escopo de Estado:</span>
+        <button id="scopeBtnAll" onclick="setScopeMode('ALL')" class="px-2.5 py-1.5 rounded-lg font-semibold border transition">
+          Todos os Estados
+        </button>
+        <button id="scopeBtnInit" onclick="setScopeMode('INICIALIZADO')" class="px-2.5 py-1.5 rounded-lg font-semibold border transition">
+          Apenas INICIALIZADO
+        </button>
+        <!-- Multi-select Estados Personalizados -->
+        <div class="relative" id="customStateWrap">
+          <button id="scopeBtnCustom" onclick="toggleCustomStateDropdown()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold border transition">
+            <span>Personalizado</span>
+            <span id="customStateCount" class="hidden px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-600 text-white">0</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+          </button>
+          <div id="customStateDropdown" class="hidden absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 p-2.5 z-40">
+            <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+              <span class="font-semibold text-slate-700 text-xs">Selecionar Estados</span>
+              <div class="flex gap-2">
+                <button onclick="selectAllCustomStates(true)" class="text-[11px] text-indigo-600 hover:underline font-medium">Todos</button>
+                <button onclick="selectAllCustomStates(false)" class="text-[11px] text-slate-500 hover:underline">Limpar</button>
+              </div>
+            </div>
+            <div id="customStateList" class="max-h-52 overflow-y-auto space-y-1 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- Alerta de SAPs sem cadastro -->
+    <div id="uncatAlert" class="hidden bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-900">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600 shrink-0"></i>
+        <span id="uncatAlertText">Existem códigos SAP sem família cadastrada.</span>
+      </div>
+      <button onclick="switchTab('catalog')" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition">
+        Ir para Cadastro SAP
+      </button>
+    </div>
+
+    <!-- ESTADO VAZIO (Onboarding) -->
+    <section id="emptyState" class="hidden py-10 sm:py-16">
+      <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+          <i data-lucide="file-spreadsheet" class="w-7 h-7 text-indigo-600"></i>
+        </div>
+        <div class="space-y-2">
+          <p class="text-sm text-slate-600 max-w-lg mx-auto">
+            Substitua o controle manual no Excel. Faça upload da planilha extraída do sistema Atlas (<code>.xls</code> ou <code>.xlsx</code>) para acompanhar automaticamente entradas, saídas e mudanças de estado por família.
+          </p>
+        </div>
+
+        <!-- Dropzone rápida -->
+        <div id="emptyDropzone" onclick="openUploadModal('single')" class="border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-xl p-6 transition cursor-pointer">
+          <i data-lucide="upload-cloud" class="w-8 h-8 text-indigo-500 mx-auto mb-2"></i>
+          <p class="text-sm font-semibold text-slate-800">Clique para enviar sua planilha Atlas ou arraste aqui</p>
+          <p class="text-xs text-slate-500 mt-1">Suporte nativo a <code>Atlas DD-MM.xls</code> • Controle independente para <strong>Salvador</strong>, <strong>Feira de Santana</strong> e <strong>Alagoinhas</strong></p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button onclick="openUploadModal('single')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            Enviar Planilha Atlas
+          </button>
+          <button onclick="openUploadModal('compare')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-semibold transition">
+            <i data-lucide="git-compare" class="w-4 h-4 text-indigo-600"></i>
+            Comparar 2 Arquivos
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESTADO VAZIO PARA OPERAÇÃO ESPECÍFICA -->
+    <section id="opEmptyState" class="hidden py-10">
+      <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-4">
+        <div class="w-12 h-12 mx-auto rounded-xl bg-slate-100 flex items-center justify-center">
+          <i data-lucide="map-pin-off" class="w-6 h-6 text-slate-500"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 class="text-lg font-bold text-slate-900">Sem bases enviadas para <span id="opEmptyName" class="text-indigo-600"></span></h3>
+          <p class="text-xs text-slate-500">
+            Envie a planilha Atlas desta operação para começar o acompanhamento diário independente.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <button onclick="openUploadModalForCurrentOp()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            Enviar Planilha desta Operação
+          </button>
+          <button onclick="setSelectedOperation('ALL')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            Ver Todas (Consolidado)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD ATIVO -->
+    <div id="dashboardContent" class="hidden space-y-4">
+
+      <!-- 5 CARDS DE KPI -->
+      <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+        <!-- KPI 1: Base Atual -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Base Atual</span>
+            <span class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <i data-lucide="database" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpiBaseAtual" class="text-2xl font-bold text-slate-900 tabular-nums">0</div>
+            <div id="kpiBaseAtualSub" class="text-xs font-medium text-slate-500 tabular-nums mt-0.5 truncate">Base anterior: 0</div>
+          </div>
+        </div>
+
+        <!-- KPI 2: Novos / Entradas -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Novos / Entradas</span>
+            <span class="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+              <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpiEntradas" class="text-2xl font-bold text-emerald-600 tabular-nums">+0</div>
+            <div id="kpiEntradasSub" class="text-xs text-slate-500 tabular-nums mt-0.5 truncate">Entradas no período</div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Saídas / Baixas -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Saídas / Baixas</span>
+            <span class="w-7 h-7 rounded-lg bg-rose-50 flex items-center justify-center text-rose-600">
+              <i data-lucide="trending-down" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpiSaidas" class="text-2xl font-bold text-rose-600 tabular-nums">-0</div>
+            <div id="kpiSaidasSub" class="text-xs text-slate-500 tabular-nums mt-0.5 truncate">Saídas no período</div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Mudanças de Estado -->
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Mudanças de Estado</span>
+            <span class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpiMudancas" class="text-2xl font-bold text-amber-600 tabular-nums">0</div>
+            <div id="kpiMudancasSub" class="text-xs text-slate-500 mt-0.5 truncate">Trocas de status</div>
+          </div>
+        </div>
+
+        <!-- KPI 5: Saldo Líquido -->
+        <div class="col-span-2 md:col-span-1 bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+            <span>Saldo Líquido</span>
+            <span id="kpiSaldoIconWrap" class="w-7 h-7 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+              <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div class="flex items-baseline gap-2">
+              <span id="kpiSaldo" class="text-2xl font-bold text-slate-900 tabular-nums">0</span>
+              <span id="kpiSaldoPct" class="text-xs font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums">0,0%</span>
+            </div>
+            <div id="kpiSaldoSub" class="text-xs font-medium text-slate-500 tabular-nums mt-0.5 truncate">Total movimentado: 0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NAVEGAÇÃO POR ABAS -->
+      <nav class="bg-white rounded-xl border border-slate-200 p-1 flex overflow-x-auto gap-1 shadow-sm">
+        <button data-tab="summary" onclick="switchTab('summary')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i> Resumo por Família
+        </button>
+        <button data-tab="movements" onclick="switchTab('movements')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Movimentações (Seriais)
+          <span id="badgeMovCount" class="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-100 text-indigo-700 tabular-nums">0</span>
+        </button>
+        <button data-tab="history" onclick="switchTab('history')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i> Histórico Diário
+        </button>
+        <button data-tab="inventory" onclick="switchTab('inventory')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="layers" class="w-4 h-4"></i> Base Atual Completa
+        </button>
+        <button data-tab="catalog" onclick="switchTab('catalog')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="tag" class="w-4 h-4"></i> Cadastro de Famílias (SAP)
+        </button>
+      </nav>
+
+      <!-- ==================== ABA 1: RESUMO POR FAMÍLIA ==================== -->
+      <section id="tab-summary" class="tab-panel space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Consolidado de Movimentação por Família</h3>
+              <p class="text-xs text-slate-500">Clique em uma família para filtrar seus seriais movimentados na Aba 2.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer select-none hover:bg-slate-100">
+                <input id="summaryOnlyMoved" type="checkbox" onchange="renderSummaryTable()" class="rounded text-indigo-600 focus:ring-indigo-500" />
+                <span>Somente movimentadas</span>
+              </label>
+              <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input id="summarySearch" type="text" oninput="renderSummaryTable()" placeholder="Buscar família..." class="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 w-44 sm:w-56" />
+              </div>
+              <button onclick="exportSummaryXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar (.xlsx)
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 select-none">
+                <tr>
+                  <th onclick="sortSummary('familia')" class="sticky-col bg-slate-50 px-3.5 py-2.5 text-left font-semibold cursor-pointer hover:text-slate-900 whitespace-nowrap">Família ↕</th>
+                  <th onclick="sortSummary('prev')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-slate-900 whitespace-nowrap">Base Anterior ↕</th>
+                  <th onclick="sortSummary('inCount')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-emerald-700 whitespace-nowrap">Entradas (+) ↕</th>
+                  <th onclick="sortSummary('outCount')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-rose-700 whitespace-nowrap">Saídas (-) ↕</th>
+                  <th onclick="sortSummary('changedCount')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-amber-700 whitespace-nowrap">Mud. Estado ↕</th>
+                  <th onclick="sortSummary('totalMov')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-indigo-700 whitespace-nowrap">Total Mov. ↕</th>
+                  <th onclick="sortSummary('curr')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-slate-900 whitespace-nowrap">Base Atual ↕</th>
+                  <th onclick="sortSummary('diff')" class="px-3 py-2.5 text-center font-semibold cursor-pointer hover:text-slate-900 whitespace-nowrap">Diferença ↕</th>
+                  <th onclick="sortSummary('varPct')" class="px-3.5 py-2.5 text-center font-semibold cursor-pointer hover:text-slate-900 whitespace-nowrap">Var. (%) ↕</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTbody" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="summaryTfoot" class="bg-slate-900 text-white font-semibold"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Gráficos lado a lado -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Gráfico 1: Entradas vs Saídas por Família -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-sm font-bold text-slate-900 mb-1">Entradas vs Saídas por Família</h4>
+            <p class="text-xs text-slate-500 mb-3">Principais famílias com movimentação no período selecionado</p>
+            <div class="relative h-64">
+              <canvas id="chartInOut"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 2: Distribuição por Estado / Transições -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 id="chartRightTitle" class="text-sm font-bold text-slate-900">Distribuição Atual por Estado</h4>
+                <p id="chartRightSub" class="text-xs text-slate-500">Composição do estoque na Base Atual</p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                <button id="btnChartDist" onclick="setRightChartMode('dist')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm">Estados</button>
+                <button id="btnChartTrans" onclick="setRightChartMode('trans')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900">Transições</button>
+              </div>
+            </div>
+            <div id="chartRightCanvasWrap" class="relative h-64">
+              <canvas id="chartStates"></canvas>
+            </div>
+            <div id="transitionsListWrap" class="hidden h-64 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 2: MOVIMENTAÇÕES (SERIAIS) ==================== -->
+      <section id="tab-movements" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+          <!-- Pílulas de tipo de movimentação -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button onclick="setMovTypeFilter('ALL')" id="pillMovAll" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Todas <span class="ml-1 opacity-80 tabular-nums" id="cntMovAll">0</span></button>
+              <button onclick="setMovTypeFilter('IN')" id="pillMovIn" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Novos / Entradas <span class="ml-1 opacity-80 tabular-nums" id="cntMovIn">0</span></button>
+              <button onclick="setMovTypeFilter('OUT')" id="pillMovOut" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Saíram / Baixas <span class="ml-1 opacity-80 tabular-nums" id="cntMovOut">0</span></button>
+              <button onclick="setMovTypeFilter('CHANGED')" id="pillMovChanged" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Mudaram de Estado <span class="ml-1 opacity-80 tabular-nums" id="cntMovChanged">0</span></button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="exportMovementsXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Excel (.xlsx)
+              </button>
+              <button onclick="exportMovementsCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
+            <div class="lg:col-span-2 relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="movSearch" type="text" oninput="movPage=1; renderMovementsTable()" placeholder="Buscar Série, SAP ou Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+            </div>
+            <select id="movFilterFamilia" onchange="movPage=1; renderMovementsTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
+            <select id="movFilterEstado" onchange="movPage=1; renderMovementsTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
+            <select id="movFilterTipo" onchange="movPage=1; renderMovementsTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
+            <div class="flex gap-1.5">
+              <select id="movFilterResp" onchange="movPage=1; renderMovementsTable()" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
+              <button onclick="resetMovFilters()" title="Limpar filtros" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-600">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela Movimentações -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Tipo Mov.</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Operação</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Número Série</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Família</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">SAP</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Modelo</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Estado (Anterior → Atual)</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Responsável</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Última Alteração</th>
+                </tr>
+              </thead>
+              <tbody id="movTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <!-- Paginação -->
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div id="movPageInfo">Mostrando 0 de 0</div>
+            <div class="flex items-center gap-2">
+              <select id="movPageSize" onchange="movPage=1; renderMovementsTable()" class="px-2 py-1 rounded border border-slate-300 bg-white">
+                <option value="50">50 / pág</option>
+                <option value="100">100 / pág</option>
+              </select>
+              <button onclick="changeMovPage(-1)" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-medium">Anterior</button>
+              <button onclick="changeMovPage(1)" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-medium">Próxima</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 3: HISTÓRICO DIÁRIO (MATRIZ EVOLUTIVA) ==================== -->
+      <section id="tab-history" class="tab-panel hidden space-y-4">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Matriz Evolutiva Diária (Família × Datas)</h3>
+              <p class="text-xs text-slate-500">Respeita o Escopo de Estado selecionado no topo. Alterna colunas de Data e Diferença diária.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportHistoryMatrixXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar Matriz (.xlsx)
+              </button>
+              <button onclick="exportBackupJSON()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Backup (.json)
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="historyMatrixTable" class="w-full text-xs border-collapse"></table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Gráfico de Linha -->
+          <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <h4 class="text-sm font-bold text-slate-900 mb-1">Evolução do Estoque Total</h4>
+            <p class="text-xs text-slate-500 mb-3">Acompanhamento diário conforme o Escopo de Estado ativo</p>
+            <div class="relative h-60">
+              <canvas id="chartHistoryLine"></canvas>
+            </div>
+          </div>
+
+          <!-- Lista de Snapshots Salvos -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col">
+            <h4 class="text-sm font-bold text-slate-900 mb-1">Snapshots Salvos no Navegador</h4>
+            <p class="text-xs text-slate-500 mb-3">Armazenamento local seguro (IndexedDB)</p>
+            <div id="snapshotsList" class="flex-1 overflow-y-auto space-y-2 max-h-60 text-xs"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 4: BASE ATUAL COMPLETA ==================== -->
+      <section id="tab-inventory" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 flex-1">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+              <input id="invSearch" type="text" oninput="invPage=1; renderInventoryTable()" placeholder="Buscar Série, SAP, Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none" />
+            </div>
+            <select id="invFilterFamilia" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            <select id="invFilterEstado" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            <select id="invFilterTipo" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            <select id="invFilterResp" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+          </div>
+          <button onclick="exportInventoryXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar (.xlsx)
+          </button>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Operação</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Número Série</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Família</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">SAP</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Tipo</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Modelo</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Estado</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Responsável</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Última Alteração</th>
+                </tr>
+              </thead>
+              <tbody id="invTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div id="invPageInfo">Mostrando 0 de 0</div>
+            <div class="flex items-center gap-2">
+              <button onclick="changeInvPage(-1)" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-medium">Anterior</button>
+              <button onclick="changeInvPage(1)" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-medium">Próxima</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ==================== -->
+      <section id="tab-catalog" class="tab-panel hidden space-y-4">
+        <!-- Painel de SAPs não cadastrados -->
+        <div id="uncatPanel" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center gap-2 text-rose-900 font-bold text-sm">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600"></i>
+            <span>Códigos SAP presentes na Base Atual sem Família Cadastrada</span>
+          </div>
+          <div id="uncatList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Ações e Formulário Rápido -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Catálogo de Equipamentos e Famílias (SAP)</h3>
+              <p class="text-xs text-slate-500">Adicione ou edite códigos SAP manualmente, ou importe uma planilha <code>Cadastro_Equipamentos_Familia.xlsx</code>.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar Cadastro (.xlsx)
+                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importCatalogFile(event)" />
+              </label>
+              <button onclick="restoreDefaultCatalog()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Restaurar Padrão (99)
+              </button>
+            </div>
+          </div>
+
+          <!-- Form Adicionar/Editar -->
+          <form onsubmit="saveCatalogItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+            <input id="catSap" required placeholder="Código SAP *" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
+            <input id="catModelo" placeholder="Modelo" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
+            <input id="catFamilia" required placeholder="Família *" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
+            <input id="catProduto" placeholder="Produto" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
+            <button type="submit" class="px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">
+              Salvar SAP
+            </button>
+          </form>
+
+          <!-- Busca e Tabela -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="relative w-64">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input id="catSearch" type="text" oninput="renderCatalogTable()" placeholder="Filtrar SAP, Modelo ou Família..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none" />
+              </div>
+              <span id="catTotalBadge" class="text-xs text-slate-500 font-medium">0 itens cadastrados</span>
+            </div>
+            <div class="overflow-x-auto max-h-96 border border-slate-200 rounded-lg">
+              <table class="w-full text-xs border-collapse">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2 text-left font-semibold">SAP</th>
+                    <th class="px-3 py-2 text-left font-semibold">Modelo</th>
+                    <th class="px-3 py-2 text-left font-semibold">Família</th>
+                    <th class="px-3 py-2 text-left font-semibold">Produto</th>
+                    <th class="px-3 py-2 text-right font-semibold">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="catTbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ==================== MODAL DE UPLOAD ATLAS ==================== -->
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="uploadModalTitle" class="font-bold text-slate-900 text-base">Novo Upload Planilha Atlas</h3>
+        <button onclick="closeUploadModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Modo 1: Upload Diário Único -->
+      <div id="uploadSinglePane" class="p-5 space-y-4">
+        <div id="modalDropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition" onclick="document.getElementById('atlasFileInput').click()">
+          <i data-lucide="file-up" class="w-8 h-8 text-indigo-500 mx-auto mb-2"></i>
+          <p id="singleFileLabel" class="text-sm font-semibold text-slate-800">Selecione ou arraste o arquivo Atlas (.xls / .xlsx)</p>
+          <p class="text-xs text-slate-500 mt-1">Leitura nativa de tabelas HTML exportadas pelo Atlas (Windows-1252 / UTF-8)</p>
+          <input type="file" id="atlasFileInput" accept=".xls,.xlsx,.csv" class="hidden" onchange="onSingleFileSelected(event)" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Operação *</label>
+            <select id="singleOperation" onchange="updateSingleUploadBtnState()" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-500">
+              <option value="">Selecione a operação...</option>
+              <option value="SALVADOR">Salvador</option>
+              <option value="FEIRA DE SANTANA">Feira de Santana</option>
+              <option value="ALAGOINHAS">Alagoinhas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Data de Referência</label>
+            <input type="date" id="singleRefDate" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-snug -mt-1">
+          Todos os seriais da planilha serão salvos juntos na <strong>operação selecionada acima</strong>, sem separar os registros (mesmo que o arquivo contenha linhas marcadas com outra operação).
+        </p>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button onclick="switchUploadMode('compare')" class="text-xs font-semibold text-indigo-600 hover:underline">
+            Ou comparar 2 arquivos diretamente
+          </button>
+          <div class="flex gap-2">
+            <button onclick="closeUploadModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            <button id="btnConfirmSingleUpload" onclick="processSingleUpload()" disabled class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white transition">
+              Processar e Salvar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modo 2: Comparar 2 Arquivos -->
+      <div id="uploadComparePane" class="hidden p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Operação *</label>
+          <select id="compareOperation" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-500">
+            <option value="">Selecione a operação...</option>
+            <option value="SALVADOR">Salvador</option>
+            <option value="FEIRA DE SANTANA">Feira de Santana</option>
+            <option value="ALAGOINHAS">Alagoinhas</option>
+          </select>
+          <p class="text-[11px] text-slate-500 mt-1">Todos os seriais de ambos os arquivos serão mantidos juntos nesta operação, sem separação.</p>
+        </div>
+        <div class="space-y-3">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="font-bold text-slate-800 block">1. Base Anterior (D-1)</label>
+            <input type="file" id="compareFilePrev" accept=".xls,.xlsx,.csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300" onchange="onCompareFilePicked('prev', event)" />
+            <input type="date" id="compareDatePrev" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-2">
+            <label class="font-bold text-indigo-900 block">2. Base Atual (D)</label>
+            <input type="file" id="compareFileCurr" accept=".xls,.xlsx,.csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-100 file:text-indigo-800 hover:file:bg-indigo-200" onchange="onCompareFilePicked('curr', event)" />
+            <input type="date" id="compareDateCurr" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button onclick="switchUploadMode('single')" class="text-xs font-semibold text-slate-600 hover:underline">
+            ← Voltar para Upload Único
+          </button>
+          <div class="flex gap-2">
+            <button onclick="closeUploadModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+            <button onclick="processCompareUpload()" class="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              Comparar Agora
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LOADING OVERLAY ==================== -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex items-center gap-3.5 max-w-sm w-full">
+      <div class="w-6 h-6 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <div>
+        <div id="loadingTitle" class="text-sm font-bold text-slate-900">Processando planilha...</div>
+        <div id="loadingSub" class="text-xs text-slate-500">Lendo registros e calculando movimentações</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT PRINCIPAL ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CATÁLOGO PADRÃO (99 CÓDIGOS SAP REAIS)
+    // =========================================================================
+    const DEFAULT_CATALOG = [
+      ["41001196","TEVO0003","3.0 SINGLES","5M SEM WIFI + BSOD",300.0],
+      ["41001186","NAGRA KIT","CARD","SEM PRODUTO",27.73],
+      ["41001343","DCR2231","SD LEGADO","SD",62.07],
+      ["41001345","DECODER DIGITAL HDC7421 PACE","HD LEGADO","HD",452.82],
+      ["41001216","PACE - HIGH DEFINITION DCR7411","HD LEGADO","HD",116.59],
+      ["41001234","SMART CARD PRETO NAGRA","CARD","SEM PRODUTO",26.17],
+      ["41001286","EMTA 3.0 HG100R-L2 HUMAX","3.0 SINGLES","ATÉ 9 M + BSOD",271.36],
+      ["41001276","DECODER DIGITAL HD HNB100 2T","HDNG","HDNG",447.44],
+      ["41001277","DECODER DIGITAL HD DXC5000 2T","HDNG","HDNG",263.44],
+      ["41001376","HARD DISK 500GB EXTERNO 2.0","HDD","SEM PRODUTO",464.89],
+      ["41001275","DECODER HD DCI738 2T","HDNG","HDNG",305.66],
+      ["41001287","SAGEMCOM FAST 3284","3.0 SINGLES","ATÉ 50M + BSOD",250.62],
+      ["41001288","HUMAX HG100R-L4","3.0 SINGLES","ATÉ 9 M + BSOD",288.07],
+      ["41001290","TECHNICOLOR - TC7300-B0S","3.0 SINGLES","ATÉ 35M + BSOD",342.0],
+      ["41001292","HUMAX HGB10R-02","3.0 DUAL BAND","ATÉ 350M",409.96],
+      ["41001293","ARRIS TG1692A","3.0 DUAL BAND","ATÉ 350M",293.63],
+      ["41001294","TECHNICOLOR TC7337NET","3.0 DUAL BAND","ATÉ 350M",296.37],
+      ["EQ_NAO_TERMINAL_NET","GEL 12V 220 GXL 110AH","-","-",300.0],
+      ["41001169","CAMERA IV ADC522","CAMERA","SEM PRODUTO",412.11],
+      ["41001116","HUAWEI HG8245Q2","PON","PON ATÉ 500M",258.12],
+      ["41001068","SAG4KC362","4K","4K",441.4],
+      ["41000805","SMART SIM CARD NAGRA","CARD","SEM PRODUTO",27.72],
+      ["41001095","EMTA WIFI 3.0 FST3486 16X4","3.0 DUAL BAND","ATÉ 350M",334.03],
+      ["41001047","DECODER HD THDC4","HDNG","HDNG",385.95],
+      ["41001048","DECODER HD HHDC2","HDNG","HDNG",343.21],
+      ["41001530","DECODER 4K UHD IP S4KW3 LINUX VAS COM","CLARO BOX - STREAMING","STREAMING",552.44],
+      ["23105","SIM CARD MOVEL","CHIP","SEM PRODUTO",25.0],
+      ["41001434","KIT ONT HG8245Q2 DUAL BAND NACIONAL","PON","PON ATÉ 500M",208.52],
+      ["41001528","DECODER CARDLESS 4K UHD S4KCW3 CABO E IP","CLARO BOX - STREAMING + HD + 4K","STREAMING + HD + 4K",529.55],
+      ["41001484","DECODER 4K ULTRA HD DGCI363 COM IG","4K","4K",552.98],
+      ["41001478","TERMINAL ONT WIFI HGU HP610","PON","PON ATÉ 500M",397.83],
+      ["41001479","MODEM VOIP ONT WIFI F680V5","PON","PON ATÉ 500M",318.02],
+      ["41001481","MODEM VOIP EMTA WIFI 3.1 HGJ310","3.1","DE 401 ATÉ 749 + BSOD",544.11],
+      ["41001486","MODEM VOIP EMTA WIFI 3.1 CG3000","3.1","DE 401 ATÉ 749 + BSOD",560.85],
+      ["41001485","MODEM VOIP EMTA WIFI 3.1 CH8568","3.1","DE 401 ATÉ 749",535.91],
+      ["41001504","MODEM VOIP EMTA WIFI 3.1 FAST3895","3.1","DE 401 ATÉ 749 + BSOD",563.45],
+      ["23106","SC BOPP 7NP BA 128KB AAC005 TRIPLE","CHIP","SEM PRODUTO",25.0],
+      ["41001513","MODEM VOIP EMTA WIFI 3.1 TC3102 32X8","3.1","DE 401 ATÉ 749",448.35],
+      ["41001516","MODEM VOIP GPON WIFI 3.1 HG8245 6T V2","PON","PON ATÉ 500M",204.7],
+      ["41001518","TERMINAL DOCSIS 3.1 WIFI HI3120","3.1","DE 401 ATÉ 749 + BSOD",452.3],
+      ["41001520","TERMINAL DOCSIS 3.1 32X8 EMTA WIF TG3442","3.1","DE 401 ATÉ 749 + BSOD",563.93],
+      ["41001541","TERMINAL GPON WIFI F689","PON - TELEFONE","ATÉ 500M",307.22],
+      ["41001508","SMART CARD AVULSO MINI","CARD","SEM PRODUTO",29.99],
+      ["41001536","ROTEADOR ZTE WIFI5 ZXHN H196A MESH BCO","MESH","MESH",186.88],
+      ["41001523","TERMINAL EXTENSOR WIFI MESH AP5541","MESH","MESH",231.33],
+      ["41001583","DECODER CARDLESS 4K UHD S4KCW5 CABO IP","CLARO BOX - STREAMING + HD + 4K","STREAMING + HD + 4K",430.42],
+      ["41001584","DECODER CARDLESS 4K UHD K4KCW5 CABO E IP","CLARO BOX - STREAMING + HD + 4K","STREAMING + HD + 4K",424.77],
+      ["41001535","TERMINAL GPON WIFI TCG2232","PON","ATÉ 500M",313.05],
+      ["41001522","TERMINAL ONT B 610","BSOD","INDEFINIDO",329.98],
+      ["41001521","TERMINAL GPON WIFI PG2449","PON GIGALIZADO","DE 750 ATÉ 1 GIGA",417.28],
+      ["41001422","DECODER IP 4K ULTRA HD ZAPPER S4KW1","CLARO BOX - STREAMING + PON","STREAMING + PON",509.73],
+      ["41001482","MODEM VOIPEMTA WIFI 3.1 CGA4233CLB","3.1","DE 401 ATÉ 749 + BSOD",534.54],
+      ["41001573","DECODER CARDLESS 4K UHD S4KCW4S CABO IP","VSB","4K SOUND",959.16],
+      ["41001552","TERMINAL DOCSIS 3.1 EMTA WIFI6 F@ST3896","3.1 GIGALIZADO","DE 750 ATÉ 1 GIGA",590.12],
+      ["41001579","TERMINAL CG3600T CLARO BRAZIL D3.1 EMTA","3.1 GIGALIZADO","DE 750 ATÉ 1 GIGA",738.48],
+      ["41001483","DECODER IP 4K ULTRA HD ZAPPER S4KW2 DDR3","CLARO BOX - STREAMING + PON","STREAMING + PON",491.38],
+      ["41001538","DECODER IP 4K UHD S4KW2 DDR FAST ETH VOZ","CLARO BOX - STREAMING + PON","STREAMING + PON",557.39],
+      ["41001560","TERMINAL GPON ONT WIFI F6645P","PON GIGALIZADO","DE 750 ATÉ 1 GIGA",419.54],
+      ["41001515","ONT GPON RESID 4GE PORTS ZXHN F600","ONT BSOD","-",266.84],
+      ["41001567","TERMINAL EXTENSOR WIFI5 MESH AR2180T","MESH","MESH",213.86],
+      ["41001590","TERMINAL GPON ONT WIFI6 F6600P-NACIONAL","PON GIGALIZADO","TODAS AS VELOCIDADES",168.72],
+      ["41001593","TERMINAL EXTENSOR WIFI6 MESH H3621P","WIFI MESH GIGALIZADO","-",282.51],
+      ["41001272","PACE - DCR HIGH DEFINITION","SD LEGADO","SD",237.1],
+      ["41001263","DCI106","SD LEGADO","SD",208.72],
+      ["41001274","CISCO HIGH DEFINITION 4682DVB","HD LEGADO","HD",238.44],
+      ["41001218","TECHNICOLOR WIRELESS DWG850-4B","3.0 SINGLES","ATÉ 35M + BSOD",63.0],
+      ["41001295","DCI804 DVR TECHNICOLOR","HD LEGADO","HD",472.86],
+      ["41001273","THOMSON HIGH DEFINITION DCI713","HD LEGADO","HD",286.36],
+      ["41001352","EMTA WIFI MOTOROLA SVG-1202","3.0 SINGLES","5M COM WIFI + BSOD",139.12],
+      ["41001300","TECHNICOLOR EMTA WI-FI 3.0","3.0 SINGLES","ATÉ 35M + BSOD",354.57],
+      ["41001155","EMTA WI-FI 3.0 TG862A ARRIS","3.0 SINGLES","ATÉ 35M + BSOD",233.52],
+      ["41001304","EMTA WIFI 3.0 DPC3928 CISCO","3.0 SINGLES","ATÉ 35M + BSOD",229.63],
+      ["41001289","EMTA WIFI 3.0 C6500","3.0 SINGLES","ATÉ 35M + BSOD",268.46],
+      ["41001553","TERMINAL DOCSIS 3.1 EMTA WIFI6 TC3106","3.1 GIGALIZADO","DE 750 ATÉ 1 GIGA",576.73],
+      ["41001534","DECODER 4K ULTRA HD DGCI363 COM IG VOZ","4K","4K",638.28],
+      ["41001262","DCR3101","SD LEGADO","SD",86.45],
+      ["41001261","DCI10NET","SD LEGADO","SD",9.64],
+      ["41001382","SCBOPP 4NP PR 128KB TRIPLE","CHIP","SEM PRODUTO",25.0],
+      ["41001537","DECODER IP 4K UHD S4KW2 DDR FAST ETH","CLARO BOX - STREAMING + PON","STREAMING + PON",408.74],
+      ["41001302","EMTA WI-FI 3.0 DOCSIS SVG6582","3.0 SINGLES","ATÉ 9 M + BSOD",300.0],
+      ["41001194","EMTA THOMSON DHG534B","3.0 SINGLES","ATÉ 35M + BSOD",137.02],
+      ["41001159","EMTA WIFI 3.0 TC7300-B","3.0 SINGLES","ATÉ 35M + BSOD",211.98],
+      ["41001592","TERMINAL GPON ONT WIFI6 FAST5676","PON GIGALIZADO| PON NORMAL","-",478.97],
+      ["41001591","TERMINAL GPON ONT WIFI6 F6600P","PON GIGALIZADO","TODAS AS VELOCIDADES",182.44],
+      ["41001597","MODEM OPTICO 4GE PORTAS F600V9","ONT BSOD","-",254.57],
+      ["41001605","TERMINAL MESH EXTENSOR WIFI 6 Z1320","MESH","-",183.58],
+      ["41001505","DECODER VAS IP 4K ULTRA HD ZAPPER S4KW1","CLARO BOX - STREAMING + PON","-",339.18],
+      ["41001356","EMTA WIFI 3.0 HGA12R-02 16X4","3.0 DUAL BAND","ATÉ 350M",330.82],
+      ["41001620","DECODER 4K UHD FULL IP S4KW5","CLARO BOX - STREAMING + HD + 4K","STREAMING + HD + 4K",335.65],
+      ["41001621","CLARO BOX - STREAMING + HD + 4K","CLARO BOX - STREAMING + HD + 4K","STREAMING + HD + 4K",314.05],
+      ["41001564","TERMINAL EXTENSOR WIFI6 MESH HGW 500BX4X MT5006","MESH","MESH",185.94],
+      ["41001587","TERMINAL EXTENSOR WIFI5 MESH H196A","MESH","-",312.0],
+      ["41001643","TERMINAL ONT WIFI 6 GPON HG8145X7B 10","PON GIGALIZADO","-",145.88],
+      ["41001602","TERMINAL GPON WIFI6 SG0006D2VA","PON GIGALIZADO","-",170.44],
+      ["41001609","TERMINAL XGSPON WIFI 7 ZXHN F8748Q IMPORTADO","PON GIGALIZADO","-",981.75],
+      ["41001644","TERMINAL WIFI6 GPON HG6143F3 IMP","PON GIGALIZADO","-",140.11],
+      ["23507","SIM CARD MULTI","CHIP","-",2.21],
+      ["41001626","TERMINAL MESH WIFI6 SR1021F IMP","MESH","-",0.0],
+      ["41001230","EMTA CISCO DPC3925 DOCSIS 3.0","SINGLES","ATÉ 35M",0.0]
+    ];
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL DA APLICAÇÃO
+    // =========================================================================
+    const DEFAULT_OPERATIONS = ['SALVADOR', 'FEIRA DE SANTANA', 'ALAGOINHAS'];
+
+    let db = null;
+    let catalogMap = new Map(); // sap -> { sap, modelo, familia, produto, valor }
+    let allSnapshotsMap = new Map(); // id ("OPERACAO::YYYY-MM-DD") -> snapshot descompactado
+    let selectedOperation = 'ALL'; // 'ALL' | 'SALVADOR' | 'FEIRA DE SANTANA' | 'ALAGOINHAS' | ...
+
+    // Visão ativa (filtrada pela operação selecionada ou consolidada por data)
+    let snapshotsList = [];     // metadados ordenados por data asc para a operação selecionada
+    let snapshotsCache = new Map(); // date -> snapshot efetivo da operação selecionada (ou consolidado)
+
+    let prevDate = null;
+    let currDate = null;
+    let scopeMode = 'ALL'; // 'ALL' | 'INICIALIZADO' | 'CUSTOM'
+    let customStates = new Set();
+    let allAvailableStates = [];
+
+    let currentTab = 'summary';
+    let rightChartMode = 'dist'; // 'dist' | 'trans'
+    let summarySort = { key: 'totalMov', dir: 'desc' };
+
+    let movTypeFilter = 'ALL'; // 'ALL' | 'IN' | 'OUT' | 'CHANGED'
+    let movPage = 1;
+    let invPage = 1;
+    let compResult = null;
+    let pendingSingleFile = null;
+
+    let chartInOut = null;
+    let chartStates = null;
+    let chartHistoryLine = null;
+
+    // =========================================================================
+    // 3. UTILITÁRIOS E FORMATAÇÃO
+    // =========================================================================
+    const fmtInt = (n) => new Intl.NumberFormat('pt-BR').format(n || 0);
+
+    const fmtDateBR = (iso) => {
+      if (!iso) return '-';
+      const parts = String(iso).split('-');
+      if (parts.length !== 3) return iso;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    };
+
+    const fmtDateShort = (iso) => {
+      if (!iso) return '-';
+      const parts = String(iso).split('-');
+      if (parts.length !== 3) return iso;
+      return `${parts[2]}/${parts[1]}`;
+    };
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeSAP(raw) {
+      const s = String(raw ?? '').trim().toUpperCase();
+      if (!s) return '';
+      if (/^\d+$/.test(s)) {
+        return s.replace(/^0+/, '') || '0';
+      }
+      return s;
+    }
+
+    function normalizeHeader(h) {
+      return String(h ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeOperation(raw) {
+      const clean = String(raw ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!clean || clean === '-' || clean === 'NAN') return 'SALVADOR';
+      if (clean.includes('SALVADOR') || clean === 'SSA') return 'SALVADOR';
+      if (clean.includes('FEIRA')) return 'FEIRA DE SANTANA';
+      if (clean.includes('ALAGOINHA')) return 'ALAGOINHAS';
+      return clean;
+    }
+
+    function formatOperationLabel(op) {
+      if (!op) return '-';
+      if (op === 'ALL') return 'Todas (Consolidado)';
+      if (op.includes('→')) {
+        return op.split('→').map(p => formatOperationLabel(p.trim())).join(' → ');
+      }
+      const map = {
+        'SALVADOR': 'Salvador',
+        'FEIRA DE SANTANA': 'Feira de Santana',
+        'ALAGOINHAS': 'Alagoinhas'
+      };
+      if (map[op]) return map[op];
+      return op.toLowerCase().replace(/(^|\s)\S/g, (l) => l.toUpperCase());
+    }
+
+    function detectDateFromFileName(name) {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const s = String(name || '');
+
+      let m = s.match(/(\d{4})[-_](\d{1,2})[-_](\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+
+      m = s.match(/(\d{1,2})[-_.](\d{1,2})[-_.](\d{4})/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+
+      m = s.match(/(\d{1,2})[-_.](\d{1,2})[-_.](\d{2})(?!\d)/);
+      if (m) return `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+
+      m = s.match(/(?:^|[^\d])(\d{1,2})[-_.](\d{1,2})(?:[^\d]|$)/);
+      if (m) {
+        const dd = parseInt(m[1], 10);
+        const mm = parseInt(m[2], 10);
+        if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) {
+          return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+      }
+      return today.toISOString().slice(0, 10);
+    }
+
+    function detectOperationFromFileName(name) {
+      const clean = String(name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase();
+      if (clean.includes('ALAGOINHA') || /(?:^|[^A-Z])ALA(?:[^A-Z]|$)/.test(clean)) return 'ALAGOINHAS';
+      if (clean.includes('FEIRA') || /(?:^|[^A-Z])FSA(?:[^A-Z]|$)/.test(clean)) return 'FEIRA DE SANTANA';
+      if (clean.includes('SALVADOR') || /(?:^|[^A-Z])SSA(?:[^A-Z]|$)/.test(clean)) return 'SALVADOR';
+      return '';
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        info: 'bg-slate-900 text-white border-slate-800'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHTML(msg)}</span><button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100 font-bold">✕</button>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 4500);
+    }
+
+    function setLoading(show, title = 'Processando planilha...', sub = 'Lendo registros e calculando movimentações') {
+      const overlay = document.getElementById('loadingOverlay');
+      if (!overlay) return;
+      overlay.classList.toggle('hidden', !show);
+      if (show) {
+        document.getElementById('loadingTitle').textContent = title;
+        document.getElementById('loadingSub').textContent = sub;
+      }
+    }
+
+    function copyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`Serial ${text} copiado!`, 'success');
+      } catch (err) {
+        showToast('Não foi possível copiar o serial.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 4. ARMAZENAMENTO LOCAL (INDEXEDDB)
+    // =========================================================================
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('AtlasTrackDB', 2);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains('catalog')) {
+            idb.createObjectStore('catalog', { keyPath: 'sap' });
+          }
+          if (!idb.objectStoreNames.contains('snapshots')) {
+            idb.createObjectStore('snapshots', { keyPath: 'date' });
+          }
+          if (!idb.objectStoreNames.contains('snapshots_v2')) {
+            idb.createObjectStore('snapshots_v2', { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbPut(storeName, value) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).put(value);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbClear(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function packSnapshot(id, date, operation, fileName, records, isSimulation = false) {
+      return {
+        id,
+        date,
+        operation,
+        fileName,
+        count: records.length,
+        isSimulation: !!isSimulation,
+        uploadedAt: new Date().toISOString(),
+        rows: records.map(r => [
+          r.serial || '',
+          r.sap || '',
+          r.modelo || '',
+          r.tipo || '',
+          r.estado || 'SEM ESTADO',
+          r.oper || operation,
+          r.resp || '',
+          r.dataAlt || ''
+        ])
+      };
+    }
+
+    function unpackSnapshot(packed) {
+      let records = [];
+      if (Array.isArray(packed.rows)) {
+        records = packed.rows.map(a => ({
+          serial: String(a[0] || ''),
+          sap: normalizeSAP(a[1]),
+          modelo: String(a[2] || ''),
+          tipo: String(a[3] || ''),
+          estado: String(a[4] || 'SEM ESTADO').trim().toUpperCase(),
+          oper: normalizeOperation(a[5] || packed.operation || 'SALVADOR'),
+          resp: String(a[6] || ''),
+          dataAlt: String(a[7] || '')
+        }));
+      } else if (Array.isArray(packed.records)) {
+        records = packed.records.map(r => ({
+          serial: String(r.serial || ''),
+          sap: normalizeSAP(r.sap),
+          modelo: String(r.modelo || ''),
+          tipo: String(r.tipo || ''),
+          estado: String(r.estado || 'SEM ESTADO').trim().toUpperCase(),
+          oper: normalizeOperation(r.oper || packed.operation || 'SALVADOR'),
+          resp: String(r.resp || ''),
+          dataAlt: String(r.dataAlt || '')
+        }));
+      }
+
+      const detectedOp = packed.operation
+        ? normalizeOperation(packed.operation)
+        : (records.length > 0 ? normalizeOperation(records[0].oper) : 'SALVADOR');
+      const id = packed.id || `${detectedOp}::${packed.date}`;
+
+      return {
+        id,
+        date: packed.date,
+        operation: detectedOp,
+        fileName: packed.fileName || 'Atlas.xls',
+        count: records.length,
+        isSimulation: !!packed.isSimulation,
+        records
+      };
+    }
+
+    async function saveSnapshotForOperation(date, fileName, records, targetOp, isSimulation = false) {
+      const op = normalizeOperation(targetOp);
+      const taggedRecords = records.map(r => ({ ...r, oper: op }));
+      const id = `${op}::${date}`;
+      const packed = packSnapshot(id, date, op, fileName, taggedRecords, isSimulation);
+      await dbPut('snapshots_v2', packed);
+      allSnapshotsMap.set(id, unpackSnapshot(packed));
+      return { op, count: taggedRecords.length };
+    }
+
+    function rebuildActiveSnapshots() {
+      snapshotsCache.clear();
+      snapshotsList = [];
+
+      if (selectedOperation !== 'ALL') {
+        const matching = Array.from(allSnapshotsMap.values())
+          .filter(s => s.operation === selectedOperation)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        for (const s of matching) {
+          const item = {
+            date: s.date,
+            count: s.records.length,
+            opsIncluded: [s.operation],
+            records: s.records
+          };
+          snapshotsCache.set(s.date, item);
+          snapshotsList.push({ date: s.date, count: item.count, opsIncluded: item.opsIncluded });
+        }
+      } else {
+        const byDate = new Map();
+        for (const s of allSnapshotsMap.values()) {
+          if (!byDate.has(s.date)) {
+            byDate.set(s.date, { date: s.date, opsSet: new Set(), records: [] });
+          }
+          const bucket = byDate.get(s.date);
+          bucket.opsSet.add(s.operation);
+          for (const r of s.records) bucket.records.push(r);
+        }
+
+        const sortedDates = Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b));
+        for (const dt of sortedDates) {
+          const b = byDate.get(dt);
+          const opsIncluded = Array.from(b.opsSet).sort();
+          const item = {
+            date: dt,
+            count: b.records.length,
+            opsIncluded,
+            records: b.records
+          };
+          snapshotsCache.set(dt, item);
+          snapshotsList.push({ date: dt, count: item.count, opsIncluded });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. PARSER INTELIGENTE ATLAS (.XLS HTML / .XLSX / .CSV)
+    // =========================================================================
+    async function parseAtlasFile(file) {
+      const buf = await file.arrayBuffer();
+      const headBytes = new Uint8Array(buf.slice(0, 512));
+      const headAscii = new TextDecoder('latin1').decode(headBytes).trim().toLowerCase();
+
+      let matrix = [];
+      const looksLikeHtml = headAscii.includes('<table') || headAscii.includes('<html') || headAscii.includes('<style') || headAscii.includes('<tr');
+
+      if (looksLikeHtml) {
+        let htmlText = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+        if (htmlText.includes('\uFFFD')) {
+          htmlText = new TextDecoder('windows-1252').decode(buf);
+        }
+        const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        const trs = doc.querySelectorAll('table tr');
+        for (let i = 0; i < trs.length; i++) {
+          const cells = trs[i].querySelectorAll('td, th');
+          if (!cells.length) continue;
+          const row = [];
+          for (let j = 0; j < cells.length; j++) {
+            row.push((cells[j].textContent || '').trim());
+          }
+          matrix.push(row);
+        }
+      } else {
+        const wb = XLSX.read(buf, { type: 'array', cellText: true, cellDates: false });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      }
+
+      if (matrix.length < 2) {
+        throw new Error('Planilha vazia ou formato não reconhecido.');
+      }
+
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(10, matrix.length); i++) {
+        const normRow = matrix[i].map(normalizeHeader);
+        if (normRow.some(h => h.includes('serie') || h.includes('material sap'))) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      const headers = matrix[headerIdx].map(normalizeHeader);
+      const findCol = (patterns) => headers.findIndex(h => patterns.some(p => h.includes(p)));
+
+      const idxSerial = findCol(['numero serie', 'n serie', 'serial', 'serie']);
+      const idxSap = findCol(['codigo material sap', 'material sap', 'sap']);
+      const idxModelo = findCol(['modelo']);
+      const idxTipo = findCol(['tipo']);
+      const idxEstado = findCol(['estado', 'status']);
+      const idxOper = findCol(['operacao', 'cidade', 'praca', 'base']);
+      const idxResp = findCol(['responsavel', 'responsav', 'usuario']);
+      const idxData = findCol(['data ultima alteracao', 'ultima alteracao', 'data alteracao', 'data']);
+
+      if (idxSerial === -1) {
+        throw new Error('Coluna "Número Série" não encontrada na planilha.');
+      }
+
+      const records = [];
+      for (let i = headerIdx + 1; i < matrix.length; i++) {
+        const row = matrix[i];
+        if (!row || row.length === 0) continue;
+        const serial = String(row[idxSerial] ?? '').trim();
+        if (!serial) continue;
+
+        records.push({
+          serial,
+          sap: idxSap !== -1 ? normalizeSAP(row[idxSap]) : '',
+          modelo: idxModelo !== -1 ? String(row[idxModelo] ?? '').trim() : '',
+          tipo: idxTipo !== -1 ? String(row[idxTipo] ?? '').trim() : '',
+          estado: idxEstado !== -1 ? (String(row[idxEstado] ?? '').trim().toUpperCase() || 'SEM ESTADO') : 'SEM ESTADO',
+          oper: idxOper !== -1 ? normalizeOperation(row[idxOper]) : 'SALVADOR',
+          resp: idxResp !== -1 ? String(row[idxResp] ?? '').trim() : '',
+          dataAlt: idxData !== -1 ? String(row[idxData] ?? '').trim() : ''
+        });
+      }
+
+      if (records.length === 0) {
+        throw new Error('Nenhum equipamento com Número de Série válido encontrado.');
+      }
+      return records;
+    }
+
+    // =========================================================================
+    // 6. MOTOR DE COMPARAÇÃO (D-1 vs D POR ESCOPO DE ESTADO)
+    // =========================================================================
+    function getCatalogInfo(sap, fallbackModelo = '') {
+      const clean = normalizeSAP(sap);
+      const item = catalogMap.get(clean);
+      if (item) {
+        return {
+          familia: item.familia || '-',
+          modelo: item.modelo || fallbackModelo || '',
+          produto: item.produto || '-',
+          valor: Number(item.valor) || 0,
+          uncat: false
+        };
+      }
+      return {
+        familia: 'SEM CADASTRO',
+        modelo: fallbackModelo || '',
+        produto: '-',
+        valor: 0,
+        uncat: true
+      };
+    }
+
+    function isInScope(estado) {
+      if (scopeMode === 'ALL') return true;
+      if (scopeMode === 'INICIALIZADO') return estado === 'INICIALIZADO';
+      if (scopeMode === 'CUSTOM') {
+        return customStates.size === 0 ? true : customStates.has(estado);
+      }
+      return true;
+    }
+
+    function computeComparison() {
+      const currSnap = snapshotsCache.get(currDate);
+      if (!currSnap) return null;
+      const prevSnap = (prevDate && prevDate !== 'NONE') ? snapshotsCache.get(prevDate) : null;
+
+      const currMap = new Map();
+      for (const r of currSnap.records) currMap.set(r.serial, r);
+
+      const prevMap = new Map();
+      if (prevSnap) {
+        for (const r of prevSnap.records) prevMap.set(r.serial, r);
+      }
+
+      const famMap = new Map();
+      const movements = [];
+      const stateDist = new Map();
+      const transitions = new Map();
+      const uncatSaps = new Map();
+
+      const ensureFam = (fam) => {
+        if (!famMap.has(fam)) {
+          famMap.set(fam, {
+            familia: fam,
+            prev: 0,
+            curr: 0,
+            inCount: 0,
+            outCount: 0,
+            changedCount: 0
+          });
+        }
+        return famMap.get(fam);
+      };
+
+      let totalPrev = 0, totalCurr = 0;
+      let totalIn = 0, totalInNew = 0, totalInFromState = 0;
+      let totalOut = 0, totalOutLeft = 0, totalOutToState = 0;
+      let totalChanged = 0;
+
+      // 1) Percorrer Base Atual (B)
+      for (const [serial, rB] of currMap.entries()) {
+        const cat = getCatalogInfo(rB.sap, rB.modelo);
+        if (cat.uncat && rB.sap) {
+          uncatSaps.set(rB.sap, (uncatSaps.get(rB.sap) || 0) + 1);
+        }
+
+        const inB = isInScope(rB.estado);
+        if (inB) {
+          totalCurr++;
+          const f = ensureFam(cat.familia);
+          f.curr++;
+          stateDist.set(rB.estado, (stateDist.get(rB.estado) || 0) + 1);
+        }
+
+        if (prevSnap) {
+          const rA = prevMap.get(serial);
+          const inA = rA ? isInScope(rA.estado) : false;
+
+          if (inB && !inA) {
+            // Entrada no escopo
+            const subType = rA ? 'Veio de Outro Estado' : 'Novo na Base';
+            totalIn++;
+            if (rA) totalInFromState++; else totalInNew++;
+
+            const f = ensureFam(cat.familia);
+            f.inCount++;
+
+            if (rA && rA.estado !== rB.estado) {
+              const tKey = `${rA.estado} → ${rB.estado}`;
+              transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
+            }
+
+            movements.push({
+              movType: 'IN',
+              subType,
+              oper: rB.oper,
+              serial,
+              sap: rB.sap,
+              familia: cat.familia,
+              modelo: rB.modelo || cat.modelo,
+              tipo: rB.tipo,
+              estadoPrev: rA ? rA.estado : '-',
+              estadoCurr: rB.estado,
+              resp: rB.resp,
+              dataAlt: rB.dataAlt
+            });
+          } else if (inB && inA && (rA.estado !== rB.estado || (selectedOperation === 'ALL' && rA.oper !== rB.oper))) {
+            // Mudou de estado ou transferiu de operação dentro do escopo
+            totalChanged++;
+            const f = ensureFam(cat.familia);
+            f.changedCount++;
+
+            if (rA.estado !== rB.estado) {
+              const tKey = `${rA.estado} → ${rB.estado}`;
+              transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
+            }
+
+            const movedOp = selectedOperation === 'ALL' && rA.oper !== rB.oper;
+            movements.push({
+              movType: 'CHANGED',
+              subType: movedOp && rA.estado === rB.estado ? `Transf. (${rA.oper} → ${rB.oper})` : 'Mudou de Estado',
+              oper: movedOp ? `${rA.oper} → ${rB.oper}` : rB.oper,
+              serial,
+              sap: rB.sap,
+              familia: cat.familia,
+              modelo: rB.modelo || cat.modelo,
+              tipo: rB.tipo,
+              estadoPrev: rA.estado,
+              estadoCurr: rB.estado,
+              resp: rB.resp,
+              dataAlt: rB.dataAlt
+            });
+          }
+        }
+      }
+
+      // 2) Percorrer Base Anterior (A)
+      if (prevSnap) {
+        for (const [serial, rA] of prevMap.entries()) {
+          const inA = isInScope(rA.estado);
+          if (!inA) continue;
+
+          const cat = getCatalogInfo(rA.sap, rA.modelo);
+          totalPrev++;
+          const f = ensureFam(cat.familia);
+          f.prev++;
+
+          const rB = currMap.get(serial);
+          const inB = rB ? isInScope(rB.estado) : false;
+
+          if (!inB) {
+            // Saída do escopo
+            const subType = rB ? 'Foi para Outro Estado' : 'Saiu da Base';
+            totalOut++;
+            if (rB) totalOutToState++; else totalOutLeft++;
+
+            f.outCount++;
+
+            if (rB && rA.estado !== rB.estado) {
+              const tKey = `${rA.estado} → ${rB.estado}`;
+              transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
+            }
+
+            movements.push({
+              movType: 'OUT',
+              subType,
+              oper: rA.oper,
+              serial,
+              sap: rA.sap,
+              familia: cat.familia,
+              modelo: rA.modelo || cat.modelo,
+              tipo: rA.tipo,
+              estadoPrev: rA.estado,
+              estadoCurr: rB ? rB.estado : '-',
+              resp: (rB ? rB.resp : rA.resp),
+              dataAlt: (rB ? rB.dataAlt : rA.dataAlt)
+            });
+          }
+        }
+      }
+
+      const families = Array.from(famMap.values()).map(f => {
+        const diff = prevSnap ? (f.curr - f.prev) : 0;
+        const totalMov = f.inCount + f.outCount + f.changedCount;
+        const varPct = prevSnap && f.prev > 0 ? (diff / f.prev) * 100 : (prevSnap && f.curr > 0 ? 100 : 0);
+        return { ...f, diff, totalMov, varPct };
+      });
+
+      return {
+        hasPrev: !!prevSnap,
+        kpis: {
+          totalPrev,
+          totalCurr,
+          totalIn,
+          totalInNew,
+          totalInFromState,
+          totalOut,
+          totalOutLeft,
+          totalOutToState,
+          totalChanged,
+          totalMovements: totalIn + totalOut + totalChanged,
+          netDiff: prevSnap ? (totalCurr - totalPrev) : 0,
+          netPct: prevSnap && totalPrev > 0 ? ((totalCurr - totalPrev) / totalPrev) * 100 : 0
+        },
+        families,
+        movements,
+        stateDist,
+        transitions,
+        uncatSaps
+      };
+    }
+
+    // =========================================================================
+    // 7. RENDERIZAÇÃO DA INTERFACE
+    // =========================================================================
+    function getAllKnownOperations() {
+      const ops = new Set(DEFAULT_OPERATIONS);
+      for (const s of allSnapshotsMap.values()) {
+        if (s.operation) ops.add(s.operation);
+      }
+      return Array.from(ops);
+    }
+
+    function setSelectedOperation(op) {
+      selectedOperation = op;
+      currDate = null;
+      prevDate = null;
+      movPage = 1;
+      invPage = 1;
+      refreshAll();
+    }
+
+    function renderOperationSelector() {
+      const ops = getAllKnownOperations();
+      const countByOp = new Map();
+      const latestCountByOp = new Map();
+      const latestDateByOp = new Map();
+
+      for (const s of allSnapshotsMap.values()) {
+        countByOp.set(s.operation, (countByOp.get(s.operation) || 0) + 1);
+        const prevDt = latestDateByOp.get(s.operation);
+        if (!prevDt || s.date > prevDt) {
+          latestDateByOp.set(s.operation, s.date);
+          latestCountByOp.set(s.operation, s.count);
+        }
+      }
+
+      const activeCls = 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+      const idleCls = 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100';
+
+      const pills = [
+        `<button onclick="setSelectedOperation('ALL')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold border transition ${selectedOperation === 'ALL' ? activeCls : idleCls}">
+          <span>Todas (Consolidado)</span>
+          <span class="px-1.5 py-0.2 rounded-full text-[10px] ${selectedOperation === 'ALL' ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600'} tabular-nums">${allSnapshotsMap.size} bases</span>
+        </button>`
+      ];
+
+      for (const op of ops) {
+        const snapCnt = countByOp.get(op) || 0;
+        const isActive = selectedOperation === op;
+        pills.push(`
+          <button onclick="setSelectedOperation('${escapeHTML(op)}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold border transition ${isActive ? activeCls : idleCls}">
+            <span class="w-1.5 h-1.5 rounded-full ${snapCnt > 0 ? (isActive ? 'bg-emerald-300' : 'bg-emerald-500') : 'bg-slate-300'}"></span>
+            <span>${escapeHTML(formatOperationLabel(op))}</span>
+            ${snapCnt > 0 ? `<span class="text-[10px] ${isActive ? 'text-indigo-100' : 'text-slate-400'} tabular-nums">(${snapCnt}d)</span>` : ''}
+          </button>
+        `);
+      }
+
+      document.getElementById('operationPills').innerHTML = pills.join('');
+
+      const hintEl = document.getElementById('opSummaryHint');
+      if (selectedOperation === 'ALL') {
+        const opsWithData = Array.from(countByOp.keys()).map(formatOperationLabel);
+        hintEl.textContent = opsWithData.length > 0 ? `Operações com dados: ${opsWithData.join(', ')}` : '';
+      } else {
+        const dt = latestDateByOp.get(selectedOperation);
+        hintEl.textContent = dt ? `Última base de ${formatOperationLabel(selectedOperation)}: ${fmtDateBR(dt)}` : `Sem bases para ${formatOperationLabel(selectedOperation)}`;
+      }
+    }
+
+    function openUploadModalForCurrentOp() {
+      openUploadModal('single');
+      if (selectedOperation !== 'ALL') {
+        const sel = document.getElementById('singleOperation');
+        if (!Array.from(sel.options).some(o => o.value === selectedOperation)) {
+          const opt = document.createElement('option');
+          opt.value = selectedOperation;
+          opt.textContent = formatOperationLabel(selectedOperation);
+          sel.appendChild(opt);
+        }
+        sel.value = selectedOperation;
+        updateSingleUploadBtnState();
+      }
+    }
+
+    function refreshAll() {
+      const hasAnyData = allSnapshotsMap.size > 0;
+      document.getElementById('emptyState').classList.toggle('hidden', hasAnyData);
+      document.getElementById('contextBar').classList.toggle('hidden', !hasAnyData);
+
+      if (!hasAnyData) {
+        document.getElementById('opEmptyState').classList.add('hidden');
+        document.getElementById('dashboardContent').classList.add('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      renderOperationSelector();
+      rebuildActiveSnapshots();
+
+      const hasOpData = snapshotsList.length > 0;
+      document.getElementById('dateScopeRow').classList.toggle('hidden', !hasOpData);
+      document.getElementById('opEmptyState').classList.toggle('hidden', hasOpData);
+      document.getElementById('dashboardContent').classList.toggle('hidden', !hasOpData);
+
+      if (!hasOpData) {
+        document.getElementById('opEmptyName').textContent = formatOperationLabel(selectedOperation);
+        document.getElementById('uncatAlert').classList.add('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      populateDateSelectors();
+      updateAvailableStates();
+      updateScopeButtons();
+
+      compResult = computeComparison();
+      if (!compResult) return;
+
+      renderUncatAlert();
+      renderKPIs();
+      renderSummaryTable();
+      renderSummaryCharts();
+      populateFilterDropdowns();
+      renderMovementsTable();
+      renderHistoryTab();
+      renderInventoryTable();
+      renderCatalogTable();
+
+      document.getElementById('badgeMovCount').textContent = fmtInt(compResult.movements.length);
+      lucide.createIcons();
+    }
+
+    function populateDateSelectors() {
+      const selPrev = document.getElementById('selectPrevDate');
+      const selCurr = document.getElementById('selectCurrDate');
+
+      if (!currDate || !snapshotsCache.has(currDate)) {
+        currDate = snapshotsList[snapshotsList.length - 1].date;
+      }
+      if (prevDate === null || (prevDate !== 'NONE' && !snapshotsCache.has(prevDate))) {
+        const idx = snapshotsList.findIndex(s => s.date === currDate);
+        prevDate = idx > 0 ? snapshotsList[idx - 1].date : 'NONE';
+      }
+
+      const formatOptLabel = (s) => {
+        if (selectedOperation === 'ALL') {
+          return `${fmtDateBR(s.date)} (${s.opsIncluded.length} op. • ${fmtInt(s.count)})`;
+        }
+        return `${fmtDateBR(s.date)} (${fmtInt(s.count)})`;
+      };
+
+      selCurr.innerHTML = snapshotsList.map(s =>
+        `<option value="${s.date}" ${s.date === currDate ? 'selected' : ''}>${formatOptLabel(s)}</option>`
+      ).join('');
+
+      selPrev.innerHTML = `<option value="NONE" ${prevDate === 'NONE' ? 'selected' : ''}>Sem comparação (Base Inicial)</option>` +
+        snapshotsList.map(s =>
+          `<option value="${s.date}" ${s.date === prevDate ? 'selected' : ''}>${formatOptLabel(s)}</option>`
+        ).join('');
+    }
+
+    function onDateSelectionChange() {
+      prevDate = document.getElementById('selectPrevDate').value;
+      currDate = document.getElementById('selectCurrDate').value;
+      refreshAll();
+    }
+
+    function updateAvailableStates() {
+      const set = new Set();
+      for (const snap of snapshotsCache.values()) {
+        for (const r of snap.records) set.add(r.estado);
+      }
+      allAvailableStates = Array.from(set).sort();
+      if (customStates.size === 0) {
+        allAvailableStates.forEach(st => customStates.add(st));
+      }
+
+      const listEl = document.getElementById('customStateList');
+      listEl.innerHTML = allAvailableStates.map(st => `
+        <label class="flex items-center gap-2 px-2 py-1 rounded hover:bg-slate-50 cursor-pointer">
+          <input type="checkbox" value="${escapeHTML(st)}" ${customStates.has(st) ? 'checked' : ''} onchange="onCustomStateToggle(this)" class="rounded text-indigo-600 focus:ring-indigo-500" />
+          <span class="truncate text-slate-700">${escapeHTML(st)}</span>
+        </label>
+      `).join('');
+    }
+
+    function setScopeMode(mode) {
+      scopeMode = mode;
+      refreshAll();
+    }
+
+    function toggleCustomStateDropdown() {
+      document.getElementById('customStateDropdown').classList.toggle('hidden');
+    }
+
+    function onCustomStateToggle(cb) {
+      if (cb.checked) customStates.add(cb.value);
+      else customStates.delete(cb.value);
+      if (customStates.size === 0) {
+        showToast('Mantendo todos os estados para evitar tela vazia.', 'warning');
+      }
+      scopeMode = 'CUSTOM';
+      refreshAll();
+    }
+
+    function selectAllCustomStates(all) {
+      customStates.clear();
+      if (all) allAvailableStates.forEach(s => customStates.add(s));
+      scopeMode = 'CUSTOM';
+      refreshAll();
+    }
+
+    function updateScopeButtons() {
+      const activeCls = 'bg-slate-900 text-white border-slate-900';
+      const idleCls = 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50';
+
+      document.getElementById('scopeBtnAll').className = `px-2.5 py-1.5 rounded-lg font-semibold border transition ${scopeMode === 'ALL' ? activeCls : idleCls}`;
+      document.getElementById('scopeBtnInit').className = `px-2.5 py-1.5 rounded-lg font-semibold border transition ${scopeMode === 'INICIALIZADO' ? activeCls : idleCls}`;
+      document.getElementById('scopeBtnCustom').className = `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold border transition ${scopeMode === 'CUSTOM' ? activeCls : idleCls}`;
+
+      const cntEl = document.getElementById('customStateCount');
+      if (scopeMode === 'CUSTOM') {
+        cntEl.textContent = customStates.size;
+        cntEl.classList.remove('hidden');
+      } else {
+        cntEl.classList.add('hidden');
+      }
+    }
+
+    function renderUncatAlert() {
+      const n = compResult.uncatSaps.size;
+      const alertEl = document.getElementById('uncatAlert');
+      alertEl.classList.toggle('hidden', n === 0);
+      if (n > 0) {
+        document.getElementById('uncatAlertText').textContent =
+          `Atenção: ${n} código(s) SAP da Base Atual não possuem família cadastrada (exibidos como "SEM CADASTRO").`;
+      }
+    }
+
+    function renderKPIs() {
+      const k = compResult.kpis;
+      document.getElementById('kpiBaseAtual').textContent = fmtInt(k.totalCurr);
+      document.getElementById('kpiBaseAtualSub').textContent = compResult.hasPrev
+        ? `Base anterior: ${fmtInt(k.totalPrev)}`
+        : 'Base inicial (sem D-1)';
+
+      document.getElementById('kpiEntradas').textContent = `+${fmtInt(k.totalIn)}`;
+      document.getElementById('kpiEntradasSub').textContent = !compResult.hasPrev
+        ? 'Aguardando base anterior'
+        : scopeMode === 'ALL'
+          ? `${fmtInt(k.totalInNew)} novos seriais na base`
+          : `${fmtInt(k.totalInNew)} novos • ${fmtInt(k.totalInFromState)} de outro estado`;
+
+      document.getElementById('kpiSaidas').textContent = `-${fmtInt(k.totalOut)}`;
+      document.getElementById('kpiSaidasSub').textContent = !compResult.hasPrev
+        ? 'Aguardando base anterior'
+        : scopeMode === 'ALL'
+          ? `${fmtInt(k.totalOutLeft)} saíram da base`
+          : `${fmtInt(k.totalOutLeft)} saíram • ${fmtInt(k.totalOutToState)} p/ outro estado`;
+
+      document.getElementById('kpiMudancas').textContent = fmtInt(k.totalChanged);
+      document.getElementById('kpiMudancasSub').textContent = compResult.hasPrev ? 'Entre D-1 e D' : 'Sem base anterior';
+
+      const saldoEl = document.getElementById('kpiSaldo');
+      const sign = k.netDiff > 0 ? '+' : '';
+      saldoEl.textContent = `${sign}${fmtInt(k.netDiff)}`;
+      saldoEl.className = `text-2xl font-bold tabular-nums ${k.netDiff > 0 ? 'text-emerald-600' : k.netDiff < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+
+      const pctEl = document.getElementById('kpiSaldoPct');
+      pctEl.textContent = `${k.netPct > 0 ? '+' : ''}${k.netPct.toFixed(1).replace('.', ',')}%`;
+      pctEl.className = `text-xs font-semibold px-1.5 py-0.5 rounded tabular-nums ${k.netDiff > 0 ? 'bg-emerald-50 text-emerald-700' : k.netDiff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}`;
+
+      document.getElementById('kpiSaldoSub').textContent = `Total movimentado: ${fmtInt(k.totalMovements)}`;
+    }
+
+    // ==================== ABA 1: RESUMO POR FAMÍLIA ====================
+    function sortSummary(key) {
+      if (summarySort.key === key) summarySort.dir = summarySort.dir === 'asc' ? 'desc' : 'asc';
+      else summarySort = { key, dir: key === 'familia' ? 'asc' : 'desc' };
+      renderSummaryTable();
+    }
+
+    function renderSummaryTable() {
+      if (!compResult) return;
+      const q = (document.getElementById('summarySearch').value || '').toLowerCase().trim();
+      const onlyMoved = document.getElementById('summaryOnlyMoved')?.checked;
+      let rows = compResult.families.filter(f => {
+        if (q && !f.familia.toLowerCase().includes(q)) return false;
+        if (onlyMoved && f.totalMov === 0) return false;
+        return true;
+      });
+
+      rows.sort((a, b) => {
+        const av = a[summarySort.key], bv = b[summarySort.key];
+        if (typeof av === 'string') return summarySort.dir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        return summarySort.dir === 'asc' ? av - bv : bv - av;
+      });
+
+      const tbody = document.getElementById('summaryTbody');
+      tbody.innerHTML = rows.length === 0
+        ? `<tr><td colspan="9" class="py-8 text-center text-slate-400">Nenhuma família encontrada para o filtro atual.</td></tr>`
+        : rows.map(f => {
+          const diffCls = f.diff > 0 ? 'text-emerald-600 font-semibold' : f.diff < 0 ? 'text-rose-600 font-semibold' : 'text-slate-400';
+          const pctStr = compResult.hasPrev ? `${f.varPct > 0 ? '+' : ''}${f.varPct.toFixed(1).replace('.', ',')}%` : '-';
+          const isUncat = f.familia === 'SEM CADASTRO';
+          return `
+            <tr onclick="drillDownFamily('${escapeHTML(f.familia)}')" class="hover:bg-indigo-50/50 cursor-pointer transition">
+              <td class="sticky-col bg-white px-3.5 py-2 text-left font-semibold ${isUncat ? 'text-rose-600' : 'text-slate-800'} whitespace-nowrap">${escapeHTML(f.familia)}</td>
+              <td class="px-3 py-2 text-center tabular-nums text-slate-600 whitespace-nowrap">${fmtInt(f.prev)}</td>
+              <td class="px-3 py-2 text-center tabular-nums ${f.inCount > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400'} whitespace-nowrap">${f.inCount > 0 ? '+' + fmtInt(f.inCount) : '0'}</td>
+              <td class="px-3 py-2 text-center tabular-nums ${f.outCount > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'} whitespace-nowrap">${f.outCount > 0 ? '-' + fmtInt(f.outCount) : '0'}</td>
+              <td class="px-3 py-2 text-center tabular-nums ${f.changedCount > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400'} whitespace-nowrap">${fmtInt(f.changedCount)}</td>
+              <td class="px-3 py-2 text-center tabular-nums ${f.totalMov > 0 ? 'text-indigo-700 font-bold' : 'text-slate-400'} whitespace-nowrap">${fmtInt(f.totalMov)}</td>
+              <td class="px-3 py-2 text-center tabular-nums font-bold text-slate-900 whitespace-nowrap">${fmtInt(f.curr)}</td>
+              <td class="px-3 py-2 text-center tabular-nums ${diffCls} whitespace-nowrap">${f.diff > 0 ? '+' : ''}${fmtInt(f.diff)}</td>
+              <td class="px-3.5 py-2 text-center tabular-nums font-medium ${diffCls} whitespace-nowrap">${pctStr}</td>
+            </tr>
+          `;
+        }).join('');
+
+      const tot = rows.reduce((acc, f) => ({
+        prev: acc.prev + f.prev,
+        inCount: acc.inCount + f.inCount,
+        outCount: acc.outCount + f.outCount,
+        changedCount: acc.changedCount + f.changedCount,
+        totalMov: acc.totalMov + f.totalMov,
+        curr: acc.curr + f.curr,
+        diff: acc.diff + f.diff
+      }), { prev:0, inCount:0, outCount:0, changedCount:0, totalMov:0, curr:0, diff:0 });
+      const totPct = compResult.hasPrev && tot.prev > 0 ? `${tot.diff > 0 ? '+' : ''}${((tot.diff / tot.prev) * 100).toFixed(1).replace('.', ',')}%` : '-';
+
+      document.getElementById('summaryTfoot').innerHTML = `
+        <tr>
+          <td class="sticky-col bg-slate-900 px-3.5 py-2.5 text-left whitespace-nowrap">TOTAL GERAL (${rows.length} famílias)</td>
+          <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">${fmtInt(tot.prev)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums text-emerald-400 whitespace-nowrap">+${fmtInt(tot.inCount)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums text-rose-400 whitespace-nowrap">-${fmtInt(tot.outCount)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums text-amber-400 whitespace-nowrap">${fmtInt(tot.changedCount)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums text-indigo-300 whitespace-nowrap">${fmtInt(tot.totalMov)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">${fmtInt(tot.curr)}</td>
+          <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">${tot.diff > 0 ? '+' : ''}${fmtInt(tot.diff)}</td>
+          <td class="px-3.5 py-2.5 text-center tabular-nums whitespace-nowrap">${totPct}</td>
+        </tr>
+      `;
+    }
+
+    function drillDownFamily(fam) {
+      switchTab('movements');
+      document.getElementById('movFilterFamilia').value = fam;
+      movPage = 1;
+      renderMovementsTable();
+    }
+
+    function setRightChartMode(mode) {
+      rightChartMode = mode;
+      document.getElementById('btnChartDist').className = mode === 'dist' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm' : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      document.getElementById('btnChartTrans').className = mode === 'trans' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm' : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900';
+      document.getElementById('chartRightTitle').textContent = mode === 'dist' ? 'Distribuição Atual por Estado' : 'Transições de Estado (De → Para)';
+      document.getElementById('chartRightSub').textContent = mode === 'dist' ? 'Composição do estoque na Base Atual' : 'Trocas de status entre Base Anterior e Atual';
+      renderSummaryCharts();
+    }
+
+    function renderSummaryCharts() {
+      if (!compResult) return;
+      // 1) Gráfico Entradas vs Saídas
+      const movedFams = compResult.families
+        .filter(f => f.inCount > 0 || f.outCount > 0)
+        .sort((a, b) => (b.inCount + b.outCount) - (a.inCount + a.outCount))
+        .slice(0, 10);
+
+      if (chartInOut) chartInOut.destroy();
+      const ctx1 = document.getElementById('chartInOut').getContext('2d');
+      chartInOut = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: movedFams.map(f => f.familia.length > 22 ? f.familia.slice(0, 22) + '…' : f.familia),
+          datasets: [
+            { label: 'Entradas', data: movedFams.map(f => f.inCount), backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Saídas', data: movedFams.map(f => f.outCount), backgroundColor: '#ef4444', borderRadius: 4 }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } }
+        }
+      });
+
+      // 2) Gráfico Estados ou Lista Transições
+      const canvasWrap = document.getElementById('chartRightCanvasWrap');
+      const transWrap = document.getElementById('transitionsListWrap');
+      if (rightChartMode === 'dist') {
+        canvasWrap.classList.remove('hidden');
+        transWrap.classList.add('hidden');
+        const entries = Array.from(compResult.stateDist.entries()).sort((a, b) => b[1] - a[1]);
+        const palette = ['#4f46e5','#10b981','#f59e0b','#ef4444','#0ea5e9','#8b5cf6','#64748b','#ec4899'];
+
+        if (chartStates) chartStates.destroy();
+        const ctx2 = document.getElementById('chartStates').getContext('2d');
+        chartStates = new Chart(ctx2, {
+          type: 'doughnut',
+          data: {
+            labels: entries.map(e => e[0]),
+            datasets: [{ data: entries.map(e => e[1]), backgroundColor: entries.map((_, i) => palette[i % palette.length]), borderWidth: 1 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: { legend: { position: 'right', labels: { boxWidth: 11, font: { size: 11 } } } }
+          }
+        });
+      } else {
+        canvasWrap.classList.add('hidden');
+        transWrap.classList.remove('hidden');
+        const trans = Array.from(compResult.transitions.entries()).sort((a, b) => b[1] - a[1]);
+        transWrap.innerHTML = trans.length === 0
+          ? '<div class="py-12 text-center text-slate-400">Nenhuma transição de estado registrada entre as datas.</div>'
+          : trans.map(([k, v]) => `
+            <div class="py-2 flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-700">${escapeHTML(k)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold tabular-nums">${fmtInt(v)}</span>
+            </div>
+          `).join('');
+      }
+    }
+
+    // ==================== ABA 2: MOVIMENTAÇÕES (SERIAIS) ====================
+    function populateFilterDropdowns() {
+      const fillSel = (id, label, values) => {
+        const el = document.getElementById(id);
+        const cur = el.value;
+        el.innerHTML = `<option value="">${label}: Todos</option>` + values.map(v => `<option value="${escapeHTML(v)}">${escapeHTML(v)}</option>`).join('');
+        if (values.includes(cur)) el.value = cur;
+      };
+
+      const movs = compResult.movements;
+      fillSel('movFilterFamilia', 'Família', [...new Set(movs.map(m => m.familia))].sort());
+      fillSel('movFilterEstado', 'Estado', [...new Set(movs.flatMap(m => [m.estadoPrev, m.estadoCurr]).filter(x => x && x !== '-'))].sort());
+      fillSel('movFilterTipo', 'Tipo', [...new Set(movs.map(m => m.tipo).filter(Boolean))].sort());
+      fillSel('movFilterResp', 'Responsável', [...new Set(movs.map(m => m.resp).filter(Boolean))].sort());
+
+      const currSnap = snapshotsCache.get(currDate);
+      if (currSnap) {
+        const fams = new Set(), ests = new Set(), tipos = new Set(), resps = new Set();
+        for (const r of currSnap.records) {
+          fams.add(getCatalogInfo(r.sap, r.modelo).familia);
+          ests.add(r.estado);
+          if (r.tipo) tipos.add(r.tipo);
+          if (r.resp) resps.add(r.resp);
+        }
+        fillSel('invFilterFamilia', 'Família', [...fams].sort());
+        fillSel('invFilterEstado', 'Estado', [...ests].sort());
+        fillSel('invFilterTipo', 'Tipo', [...tipos].sort());
+        fillSel('invFilterResp', 'Responsável', [...resps].sort());
+      }
+    }
+
+    function setMovTypeFilter(type) {
+      movTypeFilter = type;
+      movPage = 1;
+      renderMovementsTable();
+    }
+
+    function resetMovFilters() {
+      document.getElementById('movSearch').value = '';
+      document.getElementById('movFilterFamilia').value = '';
+      document.getElementById('movFilterEstado').value = '';
+      document.getElementById('movFilterTipo').value = '';
+      document.getElementById('movFilterResp').value = '';
+      movTypeFilter = 'ALL';
+      movPage = 1;
+      renderMovementsTable();
+    }
+
+    function getFilteredMovements() {
+      if (!compResult) return [];
+      const q = (document.getElementById('movSearch').value || '').toLowerCase().trim();
+      const fam = document.getElementById('movFilterFamilia').value;
+      const est = document.getElementById('movFilterEstado').value;
+      const tipo = document.getElementById('movFilterTipo').value;
+      const resp = document.getElementById('movFilterResp').value;
+
+      return compResult.movements.filter(m => {
+        if (movTypeFilter !== 'ALL' && m.movType !== movTypeFilter) return false;
+        if (fam && m.familia !== fam) return false;
+        if (est && m.estadoCurr !== est && m.estadoPrev !== est) return false;
+        if (tipo && m.tipo !== tipo) return false;
+        if (resp && m.resp !== resp) return false;
+        if (q && !(m.serial.toLowerCase().includes(q) || m.sap.toLowerCase().includes(q) || m.modelo.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function renderMovementsTable() {
+      if (!compResult) return;
+      const all = compResult.movements;
+      document.getElementById('cntMovAll').textContent = fmtInt(all.length);
+      document.getElementById('cntMovIn').textContent = fmtInt(all.filter(m => m.movType === 'IN').length);
+      document.getElementById('cntMovOut').textContent = fmtInt(all.filter(m => m.movType === 'OUT').length);
+      document.getElementById('cntMovChanged').textContent = fmtInt(all.filter(m => m.movType === 'CHANGED').length);
+
+      const pillStyle = (id, active, activeCls) => {
+        document.getElementById(id).className = `mov-pill px-3 py-1.5 rounded-full font-semibold border transition ${active ? activeCls : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`;
+      };
+      pillStyle('pillMovAll', movTypeFilter === 'ALL', 'bg-slate-900 text-white border-slate-900');
+      pillStyle('pillMovIn', movTypeFilter === 'IN', 'bg-emerald-600 text-white border-emerald-600');
+      pillStyle('pillMovOut', movTypeFilter === 'OUT', 'bg-rose-600 text-white border-rose-600');
+      pillStyle('pillMovChanged', movTypeFilter === 'CHANGED', 'bg-amber-500 text-white border-amber-500');
+
+      const filtered = getFilteredMovements();
+      const pageSize = parseInt(document.getElementById('movPageSize').value, 10) || 50;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (movPage > totalPages) movPage = totalPages;
+
+      const start = (movPage - 1) * pageSize;
+      const slice = filtered.slice(start, start + pageSize);
+
+      const tbody = document.getElementById('movTbody');
+      if (slice.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">Nenhuma movimentação encontrada para os filtros selecionados.</td></tr>`;
+      } else {
+        tbody.innerHTML = slice.map(m => {
+          const badge = m.movType === 'IN'
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">+ ${escapeHTML(m.subType)}</span>`
+            : m.movType === 'OUT'
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">- ${escapeHTML(m.subType)}</span>`
+            : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">⇄ ${escapeHTML(m.subType)}</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 whitespace-nowrap">${badge}</td>
+              <td class="px-3 py-2 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(m.oper || '-'))}</span>
+              </td>
+              <td class="px-3 py-2 font-mono text-slate-900 font-medium whitespace-nowrap">
+                <div class="flex items-center gap-1.5">
+                  <span>${escapeHTML(m.serial)}</span>
+                  <button onclick="copyText('${escapeHTML(m.serial)}')" title="Copiar serial" class="text-slate-400 hover:text-indigo-600">
+                    <i data-lucide="copy" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </td>
+              <td class="px-3 py-2 font-medium text-slate-700 whitespace-nowrap">${escapeHTML(m.familia)}</td>
+              <td class="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">${escapeHTML(m.sap)}</td>
+              <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate" title="${escapeHTML(m.modelo)}">${escapeHTML(m.modelo)}</td>
+              <td class="px-3 py-2 whitespace-nowrap text-slate-700">
+                <span class="text-slate-400">${escapeHTML(m.estadoPrev)}</span>
+                <span class="mx-1 text-slate-400">→</span>
+                <span class="font-semibold text-slate-900">${escapeHTML(m.estadoCurr)}</span>
+              </td>
+              <td class="px-3 py-2 text-slate-600 max-w-[160px] truncate">${escapeHTML(m.resp || '-')}</td>
+              <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(m.dataAlt || '-')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('movPageInfo').textContent = `Mostrando ${filtered.length === 0 ? 0 : start + 1}–${Math.min(start + pageSize, filtered.length)} de ${fmtInt(filtered.length)} (Pág. ${movPage}/${totalPages})`;
+      lucide.createIcons();
+    }
+
+    function changeMovPage(delta) {
+      movPage = Math.max(1, movPage + delta);
+      renderMovementsTable();
+    }
+
+    // ==================== ABA 3: HISTÓRICO DIÁRIO (MATRIZ EVOLUTIVA) ====================
+    function renderHistoryTab() {
+      if (snapshotsList.length === 0) return;
+      const dates = snapshotsList.map(s => s.date);
+      const famCountsByDate = new Map(); // fam -> [count_d0, count_d1, ...]
+      const totalsByDate = new Array(dates.length).fill(0);
+
+      dates.forEach((dt, idx) => {
+        const snap = snapshotsCache.get(dt);
+        if (!snap) return;
+        for (const r of snap.records) {
+          if (!isInScope(r.estado)) continue;
+          const fam = getCatalogInfo(r.sap, r.modelo).familia;
+          if (!famCountsByDate.has(fam)) famCountsByDate.set(fam, new Array(dates.length).fill(0));
+          famCountsByDate.get(fam)[idx]++;
+          totalsByDate[idx]++;
+        }
+      });
+
+      const fams = Array.from(famCountsByDate.keys()).sort();
+      let headHTML = `<thead class="bg-slate-50 text-slate-600 border-b border-slate-200"><tr><th class="sticky-col bg-slate-50 px-3.5 py-2.5 text-left font-semibold whitespace-nowrap">Família</th>`;
+      dates.forEach((dt, i) => {
+        headHTML += `<th class="px-3 py-2.5 text-center font-semibold whitespace-nowrap">${fmtDateShort(dt)}</th>`;
+        if (i > 0) headHTML += `<th class="px-2.5 py-2.5 text-center font-semibold text-slate-400 whitespace-nowrap">Dif.</th>`;
+      });
+      headHTML += `</tr></thead>`;
+
+      let bodyHTML = `<tbody class="divide-y divide-slate-100">`;
+      for (const fam of fams) {
+        const arr = famCountsByDate.get(fam);
+        bodyHTML += `<tr class="hover:bg-slate-50"><td class="sticky-col bg-white px-3.5 py-2 text-left font-semibold text-slate-800 whitespace-nowrap">${escapeHTML(fam)}</td>`;
+        arr.forEach((val, i) => {
+          bodyHTML += `<td class="px-3 py-2 text-center tabular-nums text-slate-700 whitespace-nowrap">${fmtInt(val)}</td>`;
+          if (i > 0) {
+            const d = val - arr[i - 1];
+            const cls = d > 0 ? 'text-emerald-600 font-semibold' : d < 0 ? 'text-rose-600 font-semibold' : 'text-slate-300';
+            bodyHTML += `<td class="px-2.5 py-2 text-center tabular-nums ${cls} whitespace-nowrap">${d > 0 ? '+' : ''}${fmtInt(d)}</td>`;
+          }
+        });
+        bodyHTML += `</tr>`;
+      }
+      bodyHTML += `</tbody>`;
+
+      let footHTML = `<tfoot class="bg-slate-900 text-white font-semibold"><tr><td class="sticky-col bg-slate-900 px-3.5 py-2.5 text-left whitespace-nowrap">TOTAL GERAL</td>`;
+      totalsByDate.forEach((val, i) => {
+        footHTML += `<td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">${fmtInt(val)}</td>`;
+        if (i > 0) {
+          const d = val - totalsByDate[i - 1];
+          const cls = d > 0 ? 'text-emerald-400' : d < 0 ? 'text-rose-400' : 'text-slate-400';
+          footHTML += `<td class="px-2.5 py-2.5 text-center tabular-nums ${cls} whitespace-nowrap">${d > 0 ? '+' : ''}${fmtInt(d)}</td>`;
+        }
+      });
+      footHTML += `</tr></tfoot>`;
+
+      document.getElementById('historyMatrixTable').innerHTML = headHTML + bodyHTML + footHTML;
+
+      // Gráfico de linha
+      if (chartHistoryLine) chartHistoryLine.destroy();
+      const ctx = document.getElementById('chartHistoryLine').getContext('2d');
+      chartHistoryLine = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: dates.map(fmtDateShort),
+          datasets: [{
+            label: 'Total no Escopo',
+            data: totalsByDate,
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79,70,229,0.1)',
+            fill: true,
+            tension: 0.25,
+            pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // Lista de snapshots salvos (mostra todos se consolidado, ou apenas os da operação selecionada)
+      const rawSnapsToShow = Array.from(allSnapshotsMap.values())
+        .filter(s => selectedOperation === 'ALL' || s.operation === selectedOperation)
+        .sort((a, b) => b.date.localeCompare(a.date) || a.operation.localeCompare(b.operation));
+
+      document.getElementById('snapshotsList').innerHTML = rawSnapsToShow.map(s => `
+        <div class="p-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2 bg-slate-50/60">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
+              <span>${fmtDateBR(s.date)}</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-100 text-indigo-800">${escapeHTML(formatOperationLabel(s.operation))}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 truncate">${escapeHTML(s.fileName)} • ${fmtInt(s.count)} seriais</div>
+          </div>
+          <button onclick="deleteSnapshot('${escapeHTML(s.id)}')" title="Excluir base" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function deleteSnapshot(id) {
+      const snap = allSnapshotsMap.get(id);
+      if (!snap) return;
+      await dbDelete('snapshots_v2', id);
+      allSnapshotsMap.delete(id);
+      currDate = null;
+      prevDate = null;
+      showToast(`Base de ${formatOperationLabel(snap.operation)} (${fmtDateBR(snap.date)}) removida.`, 'info');
+      refreshAll();
+    }
+
+    // ==================== ABA 4: BASE ATUAL COMPLETA ====================
+    function getFilteredInventory() {
+      const snap = snapshotsCache.get(currDate);
+      if (!snap) return [];
+      const q = (document.getElementById('invSearch').value || '').toLowerCase().trim();
+      const fam = document.getElementById('invFilterFamilia').value;
+      const est = document.getElementById('invFilterEstado').value;
+      const tipo = document.getElementById('invFilterTipo').value;
+      const resp = document.getElementById('invFilterResp').value;
+
+      const out = [];
+      for (const r of snap.records) {
+        if (!isInScope(r.estado)) continue;
+        const cat = getCatalogInfo(r.sap, r.modelo);
+        if (fam && cat.familia !== fam) continue;
+        if (est && r.estado !== est) continue;
+        if (tipo && r.tipo !== tipo) continue;
+        if (resp && r.resp !== resp) continue;
+        if (q && !(r.serial.toLowerCase().includes(q) || r.sap.toLowerCase().includes(q) || r.modelo.toLowerCase().includes(q))) continue;
+        out.push({ ...r, familia: cat.familia, valor: cat.valor });
+      }
+      return out;
+    }
+
+    function renderInventoryTable() {
+      const filtered = getFilteredInventory();
+      const pageSize = 50;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (invPage > totalPages) invPage = totalPages;
+      const start = (invPage - 1) * pageSize;
+      const slice = filtered.slice(start, start + pageSize);
+
+      const tbody = document.getElementById('invTbody');
+      tbody.innerHTML = slice.length === 0
+        ? `<tr><td colspan="9" class="py-10 text-center text-slate-400">Nenhum equipamento encontrado.</td></tr>`
+        : slice.map(r => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(r.oper || '-'))}</span></td>
+            <td class="px-3 py-2 font-mono text-slate-900 font-medium whitespace-nowrap">${escapeHTML(r.serial)}</td>
+            <td class="px-3 py-2 font-medium text-slate-700 whitespace-nowrap">${escapeHTML(r.familia)}</td>
+            <td class="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">${escapeHTML(r.sap)}</td>
+            <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${escapeHTML(r.tipo || '-')}</td>
+            <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate">${escapeHTML(r.modelo)}</td>
+            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHTML(r.estado)}</span></td>
+            <td class="px-3 py-2 text-slate-600 max-w-[160px] truncate">${escapeHTML(r.resp || '-')}</td>
+            <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(r.dataAlt || '-')}</td>
+          </tr>
+        `).join('');
+
+      document.getElementById('invPageInfo').textContent = `Mostrando ${filtered.length === 0 ? 0 : start + 1}–${Math.min(start + pageSize, filtered.length)} de ${fmtInt(filtered.length)} (Pág. ${invPage}/${totalPages})`;
+    }
+
+    function changeInvPage(delta) {
+      invPage = Math.max(1, invPage + delta);
+      renderInventoryTable();
+    }
+
+    // ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ====================
+    function renderCatalogTable() {
+      // Painel de SAPs não cadastrados
+      const uncatPanel = document.getElementById('uncatPanel');
+      if (compResult && compResult.uncatSaps.size > 0) {
+        uncatPanel.classList.remove('hidden');
+        document.getElementById('uncatList').innerHTML = Array.from(compResult.uncatSaps.entries()).map(([sap, cnt]) => `
+          <button onclick="prefillCatalogForm('${escapeHTML(sap)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition">
+            <span class="font-mono">${escapeHTML(sap)}</span>
+            <span class="text-[10px] text-rose-500">(${cnt} un.)</span>
+            <span class="underline">Cadastrar</span>
+          </button>
+        `).join('');
+      } else {
+        uncatPanel.classList.add('hidden');
+      }
+
+      const q = (document.getElementById('catSearch').value || '').toLowerCase().trim();
+      const items = Array.from(catalogMap.values())
+        .filter(c => !q || c.sap.toLowerCase().includes(q) || c.modelo.toLowerCase().includes(q) || c.familia.toLowerCase().includes(q))
+        .sort((a, b) => a.familia.localeCompare(b.familia) || a.sap.localeCompare(b.sap));
+
+      document.getElementById('catTotalBadge').textContent = `${fmtInt(catalogMap.size)} itens cadastrados`;
+      document.getElementById('catTbody').innerHTML = items.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${escapeHTML(c.sap)}</td>
+          <td class="px-3 py-2 text-slate-600 max-w-[260px] truncate">${escapeHTML(c.modelo)}</td>
+          <td class="px-3 py-2 font-semibold text-indigo-700 whitespace-nowrap">${escapeHTML(c.familia)}</td>
+          <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(c.produto)}</td>
+          <td class="px-3 py-2 text-right whitespace-nowrap">
+            <button onclick="prefillCatalogForm('${escapeHTML(c.sap)}')" class="text-indigo-600 hover:underline font-medium">Editar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function prefillCatalogForm(sap) {
+      const c = catalogMap.get(sap);
+      document.getElementById('catSap').value = sap;
+      document.getElementById('catModelo').value = c ? c.modelo : '';
+      document.getElementById('catFamilia').value = c ? c.familia : '';
+      document.getElementById('catProduto').value = c ? c.produto : '-';
+      document.getElementById('catFamilia').focus();
+    }
+
+    async function saveCatalogItem(e) {
+      e.preventDefault();
+      const sap = normalizeSAP(document.getElementById('catSap').value);
+      const familia = document.getElementById('catFamilia').value.trim().toUpperCase();
+      if (!sap || !familia) return;
+      const item = {
+        sap,
+        modelo: document.getElementById('catModelo').value.trim(),
+        familia,
+        produto: document.getElementById('catProduto').value.trim() || '-',
+        valor: 0
+      };
+      await dbPut('catalog', item);
+      catalogMap.set(sap, item);
+      e.target.reset();
+      showToast(`SAP ${sap} salvo na família ${familia}.`, 'success');
+      refreshAll();
+    }
+
+    async function importCatalogFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLoading(true, 'Importando Cadastro SAP...');
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        let count = 0;
+        for (const r of rows) {
+          const keys = Object.keys(r);
+          const findVal = (pats) => {
+            const k = keys.find(kk => pats.some(p => normalizeHeader(kk).includes(p)));
+            return k ? r[k] : '';
+          };
+          const sap = normalizeSAP(findVal(['sap']));
+          const familia = String(findVal(['familia'])).trim().toUpperCase();
+          if (!sap || !familia) continue;
+          const rawVal = String(findVal(['valor'])).replace(/[R$\s.]/g, '').replace(',', '.');
+          const item = {
+            sap,
+            modelo: String(findVal(['modelo'])).trim(),
+            familia,
+            produto: String(findVal(['produto'])).trim() || '-',
+            valor: parseFloat(rawVal) || 0
+          };
+          await dbPut('catalog', item);
+          catalogMap.set(sap, item);
+          count++;
+        }
+        showToast(`${count} códigos SAP importados com sucesso!`, 'success');
+        refreshAll();
+      } catch (err) {
+        showToast('Erro ao importar cadastro: ' + err.message, 'error');
+      } finally {
+        e.target.value = '';
+        setLoading(false);
+      }
+    }
+
+    async function restoreDefaultCatalog() {
+      await dbClear('catalog');
+      catalogMap.clear();
+      for (const [sap, modelo, familia, produto, valor] of DEFAULT_CATALOG) {
+        const item = { sap: normalizeSAP(sap), modelo, familia, produto, valor };
+        await dbPut('catalog', item);
+        catalogMap.set(item.sap, item);
+      }
+      showToast('Catálogo padrão (99 códigos SAP) restaurado.', 'success');
+      refreshAll();
+    }
+
+    // =========================================================================
+    // 8. NAVEGAÇÃO, MODAIS E UPLOAD
+    // =========================================================================
+    function toggleHeaderMenu(forceState) {
+      const menu = document.getElementById('headerMenu');
+      if (!menu) return;
+      if (typeof forceState === 'boolean') menu.classList.toggle('hidden', !forceState);
+      else menu.classList.toggle('hidden');
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => {
+        p.classList.toggle('hidden', p.id !== `tab-${tab}`);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = `tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
+          active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        }`;
+      });
+      if (tab === 'summary' && compResult) renderSummaryCharts();
+      if (tab === 'history' && snapshotsList.length > 0) renderHistoryTab();
+      lucide.createIcons();
+    }
+
+    function updateSingleUploadBtnState() {
+      const op = document.getElementById('singleOperation').value;
+      document.getElementById('btnConfirmSingleUpload').disabled = !(pendingSingleFile && op);
+    }
+
+    function openUploadModal(mode = 'single') {
+      document.getElementById('uploadModal').classList.remove('hidden');
+      const defaultOp = selectedOperation !== 'ALL' ? selectedOperation : '';
+      document.getElementById('singleOperation').value = defaultOp;
+      document.getElementById('compareOperation').value = defaultOp;
+      updateSingleUploadBtnState();
+      switchUploadMode(mode);
+    }
+
+    function closeUploadModal() {
+      document.getElementById('uploadModal').classList.add('hidden');
+      pendingSingleFile = null;
+      document.getElementById('atlasFileInput').value = '';
+      document.getElementById('singleFileLabel').textContent = 'Selecione ou arraste o arquivo Atlas (.xls / .xlsx)';
+      document.getElementById('btnConfirmSingleUpload').disabled = true;
+    }
+
+    function switchUploadMode(mode) {
+      document.getElementById('uploadSinglePane').classList.toggle('hidden', mode !== 'single');
+      document.getElementById('uploadComparePane').classList.toggle('hidden', mode !== 'compare');
+      document.getElementById('uploadModalTitle').textContent = mode === 'single' ? 'Novo Upload Planilha Atlas' : 'Comparar 2 Arquivos Atlas';
+    }
+
+    function onSingleFileSelected(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      pendingSingleFile = file;
+      document.getElementById('singleFileLabel').textContent = `Selecionado: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      document.getElementById('singleRefDate').value = detectDateFromFileName(file.name);
+      const opFromName = detectOperationFromFileName(file.name);
+      if (opFromName) {
+        document.getElementById('singleOperation').value = opFromName;
+      }
+      updateSingleUploadBtnState();
+    }
+
+    async function processSingleUpload() {
+      if (!pendingSingleFile) return;
+      const targetOp = document.getElementById('singleOperation').value;
+      if (!targetOp) {
+        showToast('Selecione a operação antes de salvar a planilha.', 'warning');
+        return;
+      }
+      const refDate = document.getElementById('singleRefDate').value || new Date().toISOString().slice(0, 10);
+      setLoading(true, 'Lendo planilha Atlas...', pendingSingleFile.name);
+      try {
+        const records = await parseAtlasFile(pendingSingleFile);
+        const saved = await saveSnapshotForOperation(refDate, pendingSingleFile.name, records, targetOp, false);
+
+        selectedOperation = saved.op;
+        rebuildActiveSnapshots();
+        currDate = refDate;
+        const idx = snapshotsList.findIndex(s => s.date === currDate);
+        prevDate = idx > 0 ? snapshotsList[idx - 1].date : 'NONE';
+
+        closeUploadModal();
+        showToast(`Base ${fmtDateBR(refDate)} salva em ${formatOperationLabel(saved.op)} (${fmtInt(saved.count)} seriais).`, 'success');
+        refreshAll();
+      } catch (err) {
+        showToast('Erro ao ler arquivo: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function onCompareFilePicked(which, e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById(which === 'prev' ? 'compareDatePrev' : 'compareDateCurr').value = detectDateFromFileName(file.name);
+      const opSel = document.getElementById('compareOperation');
+      const opFromName = detectOperationFromFileName(file.name);
+      if (opFromName && !opSel.value) {
+        opSel.value = opFromName;
+      }
+    }
+
+    async function processCompareUpload() {
+      const targetOp = document.getElementById('compareOperation').value;
+      if (!targetOp) {
+        showToast('Selecione a operação (Salvador, Feira de Santana ou Alagoinhas).', 'warning');
+        return;
+      }
+      const fPrev = document.getElementById('compareFilePrev').files[0];
+      const fCurr = document.getElementById('compareFileCurr').files[0];
+      if (!fPrev || !fCurr) {
+        showToast('Selecione os dois arquivos para comparar.', 'warning');
+        return;
+      }
+      const dPrev = document.getElementById('compareDatePrev').value || '2026-12-15';
+      const dCurr = document.getElementById('compareDateCurr').value || '2026-12-16';
+      setLoading(true, 'Comparando 2 bases Atlas...', 'Processando registros...');
+      try {
+        const [recPrev, recCurr] = await Promise.all([parseAtlasFile(fPrev), parseAtlasFile(fCurr)]);
+        const savedPrev = await saveSnapshotForOperation(dPrev, fPrev.name, recPrev, targetOp, false);
+        await saveSnapshotForOperation(dCurr, fCurr.name, recCurr, targetOp, false);
+
+        selectedOperation = savedPrev.op;
+        prevDate = dPrev;
+        currDate = dCurr;
+        closeUploadModal();
+        showToast(`Comparação concluída em ${formatOperationLabel(savedPrev.op)}!`, 'success');
+        refreshAll();
+      } catch (err) {
+        showToast('Erro na comparação: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =========================================================================
+    // 9. EXPORTAÇÕES (.XLSX, .CSV, BACKUP .JSON)
+    // =========================================================================
+    function getExportOpSlug() {
+      return selectedOperation === 'ALL' ? 'TODAS' : selectedOperation.replace(/\s+/g, '_');
+    }
+
+    function exportSummaryXLSX() {
+      if (!compResult) return;
+      const data = compResult.families.map(f => ({
+        'Operação': formatOperationLabel(selectedOperation),
+        'Família': f.familia,
+        'Base Anterior': f.prev,
+        'Entradas (+)': f.inCount,
+        'Saídas (-)': f.outCount,
+        'Mud. Estado': f.changedCount,
+        'Total Mov.': f.totalMov,
+        'Base Atual': f.curr,
+        'Diferença': f.diff,
+        'Var. (%)': compResult.hasPrev ? Number(f.varPct.toFixed(1)) : 0
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'Resumo_Familias');
+      XLSX.writeFile(wb, `Movimentacao_Serializados_${getExportOpSlug()}_Resumo_${currDate}.xlsx`);
+    }
+
+    function exportMovementsXLSX() {
+      const rows = getFilteredMovements().map(m => ({
+        'Tipo Mov.': m.subType,
+        'Operação': formatOperationLabel(m.oper || '-'),
+        'Número Série': m.serial,
+        'Família': m.familia,
+        'SAP': m.sap,
+        'Modelo': m.modelo,
+        'Estado Anterior': m.estadoPrev,
+        'Estado Atual': m.estadoCurr,
+        'Responsável': m.resp,
+        'Última Alteração': m.dataAlt
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Movimentacoes');
+      XLSX.writeFile(wb, `Movimentacao_Serializados_${getExportOpSlug()}_Movimentacoes_${currDate}.xlsx`);
+    }
+
+    function exportMovementsCSV() {
+      const rows = getFilteredMovements();
+      const header = ['Tipo Mov.', 'Operacao', 'Numero Serie', 'Familia', 'SAP', 'Modelo', 'Estado Anterior', 'Estado Atual', 'Responsavel', 'Ultima Alteracao'];
+      const lines = [header.join(';')];
+      for (const m of rows) {
+        lines.push([m.subType, formatOperationLabel(m.oper || '-'), m.serial, m.familia, m.sap, m.modelo, m.estadoPrev, m.estadoCurr, m.resp, m.dataAlt].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(';'));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Movimentacao_Serializados_${getExportOpSlug()}_Movimentacoes_${currDate}.csv`;
+      a.click();
+    }
+
+    function exportInventoryXLSX() {
+      const rows = getFilteredInventory().map(r => ({
+        'Operação': formatOperationLabel(r.oper || '-'),
+        'Número Série': r.serial,
+        'Família': r.familia,
+        'SAP': r.sap,
+        'Tipo': r.tipo,
+        'Modelo': r.modelo,
+        'Estado': r.estado,
+        'Responsável': r.resp,
+        'Última Alteração': r.dataAlt
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Base_Atual');
+      XLSX.writeFile(wb, `Movimentacao_Serializados_${getExportOpSlug()}_BaseAtual_${currDate}.xlsx`);
+    }
+
+    function exportHistoryMatrixXLSX() {
+      const tbl = document.getElementById('historyMatrixTable');
+      const wb = XLSX.utils.table_to_book(tbl, { sheet: 'Historico_Diario' });
+      XLSX.writeFile(wb, `Movimentacao_Serializados_${getExportOpSlug()}_Matriz_Historico_${currDate}.xlsx`);
+    }
+
+    async function exportBackupJSON() {
+      const snapshots = await dbGetAll('snapshots_v2');
+      const catalog = await dbGetAll('catalog');
+      const payload = { version: 2, exportedAt: new Date().toISOString(), snapshots, catalog };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Movimentacao_Serializados_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('Backup JSON exportado!', 'success');
+    }
+
+    async function importBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLoading(true, 'Restaurando backup...', file.name);
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        if (!payload || (!Array.isArray(payload.snapshots) && !Array.isArray(payload.catalog))) {
+          throw new Error('Arquivo de backup inválido.');
+        }
+
+        if (Array.isArray(payload.catalog) && payload.catalog.length > 0) {
+          for (const item of payload.catalog) {
+            const sap = normalizeSAP(item.sap);
+            if (!sap) continue;
+            const normalized = {
+              sap,
+              modelo: String(item.modelo || ''),
+              familia: String(item.familia || '-'),
+              produto: String(item.produto || '-'),
+              valor: Number(item.valor) || 0
+            };
+            await dbPut('catalog', normalized);
+            catalogMap.set(sap, normalized);
+          }
+        }
+
+        let importedSnaps = 0;
+        if (Array.isArray(payload.snapshots)) {
+          for (const snap of payload.snapshots) {
+            if (!snap || !snap.date || snap.isSimulation) continue;
+            const unpacked = unpackSnapshot(snap);
+            const packed = packSnapshot(
+              unpacked.id,
+              unpacked.date,
+              unpacked.operation,
+              unpacked.fileName,
+              unpacked.records,
+              false
+            );
+            await dbPut('snapshots_v2', packed);
+            allSnapshotsMap.set(unpacked.id, unpackSnapshot(packed));
+            importedSnaps++;
+          }
+        }
+
+        currDate = null;
+        prevDate = null;
+        showToast(`Backup restaurado com sucesso (${importedSnaps} bases).`, 'success');
+        refreshAll();
+      } catch (err) {
+        showToast('Erro ao importar backup: ' + err.message, 'error');
+      } finally {
+        e.target.value = '';
+        setLoading(false);
+      }
+    }
+
+    // =========================================================================
+    // 10. EVENTOS DE DRAG & DROP E INICIALIZAÇÃO
+    // =========================================================================
+    function bindDropzone(el, openModalFirst) {
+      if (!el) return;
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.classList.add('border-indigo-500', 'bg-indigo-50/60');
+      });
+      el.addEventListener('dragleave', () => {
+        el.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+      });
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        if (openModalFirst) openUploadModal('single');
+        onSingleFileSelected({ target: { files: [file] } });
+      });
+    }
+
+    function setupGlobalListeners() {
+      bindDropzone(document.getElementById('emptyDropzone'), true);
+      bindDropzone(document.getElementById('modalDropzone'), false);
+
+      document.addEventListener('click', (e) => {
+        const menuWrap = document.getElementById('headerMenuWrap');
+        if (menuWrap && !menuWrap.contains(e.target)) {
+          toggleHeaderMenu(false);
+        }
+        const customWrap = document.getElementById('customStateWrap');
+        const customDropdown = document.getElementById('customStateDropdown');
+        if (customWrap && customDropdown && !customWrap.contains(e.target)) {
+          customDropdown.classList.add('hidden');
+        }
+      });
+    }
+
+    async function initApp() {
+      try {
+        db = await openDB();
+
+        // Carrega ou inicializa catálogo padrão (99 SAPs)
+        const storedCat = await dbGetAll('catalog');
+        if (storedCat.length === 0) {
+          for (const [sap, modelo, familia, produto, valor] of DEFAULT_CATALOG) {
+            const item = { sap: normalizeSAP(sap), modelo, familia, produto, valor };
+            await dbPut('catalog', item);
+            catalogMap.set(item.sap, item);
+          }
+        } else {
+          for (const item of storedCat) {
+            const sap = normalizeSAP(item.sap);
+            if (!sap) continue;
+            catalogMap.set(sap, { ...item, sap });
+          }
+        }
+
+        // Migração automática de bases antigas (store v1 -> snapshots_v2)
+        let storedV2 = await dbGetAll('snapshots_v2');
+        if (storedV2.length === 0 && db.objectStoreNames.contains('snapshots')) {
+          const legacySnaps = await dbGetAll('snapshots');
+          for (const old of legacySnaps) {
+            if (!old || !old.date || old.isSimulation) continue;
+            const unpacked = unpackSnapshot(old);
+            const packed = packSnapshot(
+              unpacked.id,
+              unpacked.date,
+              unpacked.operation,
+              unpacked.fileName,
+              unpacked.records,
+              false
+            );
+            await dbPut('snapshots_v2', packed);
+          }
+          storedV2 = await dbGetAll('snapshots_v2');
+        }
+
+        // Carrega snapshots reais e remove eventuais simulações antigas
+        allSnapshotsMap.clear();
+        for (const s of storedV2) {
+          if (s.isSimulation) {
+            await dbDelete('snapshots_v2', s.id);
+            continue;
+          }
+          const unpacked = unpackSnapshot(s);
+          allSnapshotsMap.set(unpacked.id, unpacked);
+        }
+
+        setupGlobalListeners();
+        refreshAll();
+        switchTab('summary');
+      } catch (err) {
+        console.error('Erro ao inicializar aplicação:', err);
+        showToast('Erro ao carregar armazenamento local: ' + err.message, 'error');
+        lucide.createIcons();
+      }
+    }
+
+    window.onload = function () {
+      initApp();
+    };
+  </script>
+</body>
+</html>
