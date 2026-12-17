@@ -653,7 +653,7 @@
           <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
             <div class="text-xs text-slate-500 font-medium">Não Localizados na Base</div>
             <div id="tratKpiNotFound" class="text-2xl font-bold text-slate-600 tabular-nums mt-1">0</div>
-            <div class="text-[11px] text-slate-400">Fora da base atual selecionada</div>
+            <div id="tratKpiNotFoundSub" class="text-[11px] text-slate-400">Fora da base atual selecionada</div>
           </div>
         </div>
 
@@ -1306,16 +1306,22 @@
 
     function isScientificSerial(raw) {
       const s = String(raw ?? '').trim().replace(',', '.').toUpperCase();
-      return /^\d+(?:\.\d+)?E\+?\d+$/.test(s);
+      // Exige sinal '+' ou ponto decimal para não confundir seriais hexadecimais (ex.: "9E1260071591")
+      let m = s.match(/^(\d+)(?:\.(\d+))?E\+(\d{1,2})$/);
+      if (!m) m = s.match(/^(\d+)\.(\d+)E(\d{1,2})$/);
+      if (!m) return false;
+      const exp = parseInt(m[3], 10);
+      return exp >= 5 && exp <= 25;
     }
 
     function getSerialMatchKey(raw) {
       const s = normalizeSerial(raw);
       if (!s) return '';
       if (isScientificSerial(s)) return s;
-      const digitsOnly = s.replace(/[\s.]/g, '');
-      if (/^\d+$/.test(digitsOnly)) {
-        return digitsOnly.replace(/^0+/, '') || '0';
+      // Remove espaços, pontos, hífens, barras e underlines em seriais puramente numéricos
+      const stripped = s.replace(/[\s.\-\/_]/g, '');
+      if (/^\d+$/.test(stripped)) {
+        return stripped.replace(/^0+/, '') || '0';
       }
       return s.replace(/\s+/g, '');
     }
@@ -1635,7 +1641,7 @@
       let records = [];
       if (Array.isArray(packed.rows)) {
         records = packed.rows.map(a => ({
-          serial: String(a[0] || ''),
+          serial: normalizeSerial(a[0] || ''),
           sap: normalizeSAP(a[1]),
           modelo: String(a[2] || ''),
           tipo: String(a[3] || ''),
@@ -1646,7 +1652,7 @@
         }));
       } else if (Array.isArray(packed.records)) {
         records = packed.records.map(r => ({
-          serial: String(r.serial || ''),
+          serial: normalizeSerial(r.serial || ''),
           sap: normalizeSAP(r.sap),
           modelo: String(r.modelo || ''),
           tipo: String(r.tipo || ''),
@@ -2407,7 +2413,7 @@
     // =========================================================================
     async function parseAtlasFile(file) {
       const buf = await file.arrayBuffer();
-      const headBytes = new Uint8Array(buf.slice(0, 512));
+      const headBytes = new Uint8Array(buf.slice(0, 4096));
       const headAscii = new TextDecoder('latin1').decode(headBytes).trim().toLowerCase();
 
       let matrix = [];
@@ -2426,9 +2432,17 @@
           const row = [];
           for (let j = 0; j < cells.length; j++) {
             const rawText = (cells[j].textContent || '').trim();
-            const xNum = cells[j].getAttribute('x:num') || cells[j].getAttribute('data-value') || '';
-            if (xNum && isScientificSerial(rawText) && /^-?\d+(?:[.,]\d+)?$/.test(xNum.trim())) {
-              row.push(xNum.trim().replace(',', '.'));
+            const xNumRaw = (cells[j].getAttribute('x:num') || cells[j].getAttribute('data-value') || '').trim();
+            if (xNumRaw && isScientificSerial(rawText)) {
+              const xClean = xNumRaw.replace(',', '.');
+              if (/^-?\d+(?:\.\d+)?$/.test(xClean)) {
+                row.push(xClean);
+              } else if (isScientificSerial(xClean)) {
+                const n = Number(xClean);
+                row.push(Number.isFinite(n) ? numberToPlainString(n) : rawText);
+              } else {
+                row.push(rawText);
+              }
             } else {
               row.push(rawText);
             }
@@ -3899,6 +3913,10 @@
       const tratOtherMap = compResult ? (compResult.tratStats.tratOtherMap || new Map()) : new Map();
       const sciRecords = compResult ? (compResult.sciRecords || []) : [];
 
+      const currEntries = currNormMap.size > 0
+        ? Array.from(currNormMap.entries()).map(([k, rec]) => ({ key: k, rec }))
+        : [];
+
       return Array.from(tratativasMap.values()).map(t => {
         const key = getSerialMatchKey(t.serial);
         const currRec = currNormMap.get(key) || null;
@@ -3906,6 +3924,13 @@
         const otherLoc = !currRec ? (tratOtherMap.get(key) || null) : null;
         const sciMatch = (!currRec && sciRecords.length > 0)
           ? (sciRecords.find(r => matchesScientificNotation(t.serial, r.serial)) || null)
+          : null;
+        const similarMatch = (!currRec && !sciMatch && currEntries.length > 0 && key.length >= 8)
+          ? (currEntries.find(e =>
+              e.key.length >= 8 &&
+              Math.abs(e.key.length - key.length) <= 4 &&
+              (e.key.includes(key) || key.includes(e.key))
+            )?.rec || null)
           : null;
         const cat = currRec ? getCatalogInfo(currRec.sap, currRec.modelo) : null;
         return {
@@ -3916,7 +3941,8 @@
           movRec,
           otherLoc,
           sciMatch,
-          familia: cat ? cat.familia : (movRec ? movRec.familia : '-')
+          similarMatch,
+          familia: cat ? cat.familia : (movRec ? movRec.familia : (similarMatch ? getCatalogInfo(similarMatch.sap, similarMatch.modelo).familia : '-'))
         };
       });
     }
@@ -3927,10 +3953,17 @@
         const sciCount = compResult && compResult.sciRecords ? compResult.sciRecords.length : 0;
         sciWarnEl.classList.toggle('hidden', sciCount === 0);
         if (sciCount > 0) {
-          const sample = compResult.sciRecords[0].serial;
+          const samples = compResult.sciRecords.slice(0, 3).map(r => `"${r.serial}"`).join(', ');
           document.getElementById('tratSciWarningText').textContent =
-            `Detectamos ${fmtInt(sciCount)} serial(is) salvo(s) em formato abreviado/notação científica (ex.: "${sample}") na Base Atual. Isso impede o cruzamento exato com seriais numéricos (12+ dígitos). Reenvie a planilha Atlas original (.xls/.xlsx) para corrigir automaticamente.`;
+            `Detectamos ${fmtInt(sciCount)} serial(is) em notação científica (ex.: ${samples}) na Base Atual. Isso impede o cruzamento exato com seriais numéricos (12+ dígitos). Reenvie a planilha Atlas original (sem salvar antes no Excel) para corrigir.`;
         }
+      }
+
+      const notFoundSubEl = document.getElementById('tratKpiNotFoundSub');
+      if (notFoundSubEl) {
+        notFoundSubEl.textContent = currDate
+          ? `Fora de ${formatOperationLabel(selectedOperation)} (${fmtDateShort(currDate)})`
+          : 'Fora da base atual selecionada';
       }
 
       const all = getEnrichedTratativas();
@@ -3969,10 +4002,11 @@
         if (q && !(t.serial.toLowerCase().includes(q) || t.motivo.toLowerCase().includes(q) || t.obs.toLowerCase().includes(q))) return false;
         return true;
       }).sort((a, b) => {
-        // Prioridade: movimentaram > na base atual > notação científica / outra op. > fora da base
+        // Prioridade: movimentaram > na base atual > notação científica > similar > outra op. > fora da base
         if (a.moved !== b.moved) return a.moved ? -1 : 1;
         if (a.inCurr !== b.inCurr) return a.inCurr ? -1 : 1;
         if (!!a.sciMatch !== !!b.sciMatch) return a.sciMatch ? -1 : 1;
+        if (!!a.similarMatch !== !!b.similarMatch) return a.similarMatch ? -1 : 1;
         if (!!a.otherLoc !== !!b.otherLoc) return a.otherLoc ? -1 : 1;
         return a.serial.localeCompare(b.serial);
       });
@@ -3995,6 +4029,8 @@
           statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠ NA BASE ATUAL</span>`;
         } else if (t.sciMatch) {
           statusBadge = `<span title="Encontrado na base como '${escapeHTML(t.sciMatch.serial)}'. Reenvie a planilha Atlas." class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠ NOTAÇÃO CIENTÍFICA (${escapeHTML(t.sciMatch.serial)})</span>`;
+        } else if (t.similarMatch) {
+          statusBadge = `<span title="Encontrado com formato diferente na Base Atual (estado: ${escapeHTML(t.similarMatch.estado)})" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-900 border border-violet-300">≈ NA BASE COMO: ${escapeHTML(t.similarMatch.serial)}</span>`;
         } else if (t.otherLoc) {
           const sameOp = t.otherLoc.operation === selectedOperation;
           const locLabel = sameOp
@@ -4013,13 +4049,16 @@
           ? `<div class="font-semibold text-slate-800">${escapeHTML(t.currRec.estado)}</div><div class="text-[11px] text-slate-500 max-w-[200px] truncate" title="${escapeHTML(famDisplay)}">${escapeHTML(famDisplay)}</div>`
           : (t.movRec
             ? `<div class="font-semibold text-slate-700">${escapeHTML(t.movRec.estadoPrev)} → ${escapeHTML(t.movRec.estadoCurr)}</div><div class="text-[11px] text-slate-500">${escapeHTML(famDisplay)}</div>`
-            : (t.otherLoc
-              ? `<div class="font-medium text-slate-600">${escapeHTML(t.otherLoc.estado)}</div><div class="text-[10px] text-slate-400">${fmtDateBR(t.otherLoc.date)}</div>`
-              : `<span class="text-slate-400">-</span>`));
+            : (t.similarMatch
+              ? `<div class="font-semibold text-violet-800">${escapeHTML(t.similarMatch.estado)}</div><div class="text-[11px] text-slate-500 max-w-[200px] truncate">${escapeHTML(t.similarMatch.modelo || famDisplay)}</div>`
+              : (t.otherLoc
+                ? `<div class="font-medium text-slate-600">${escapeHTML(t.otherLoc.estado)}</div><div class="text-[10px] text-slate-400">${fmtDateBR(t.otherLoc.date)}</div>`
+                : `<span class="text-slate-400">-</span>`)));
 
         const rowCls = t.moved ? 'bg-rose-50/50 hover:bg-rose-50 border-l-4 border-l-rose-500'
           : t.inCurr ? 'bg-amber-50/60 hover:bg-amber-50 border-l-4 border-l-amber-500'
           : t.sciMatch ? 'bg-orange-50/50 hover:bg-orange-50 border-l-4 border-l-orange-400'
+          : t.similarMatch ? 'bg-violet-50/50 hover:bg-violet-50 border-l-4 border-l-violet-400'
           : 'hover:bg-slate-50';
 
         return `
