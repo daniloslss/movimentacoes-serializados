@@ -79,6 +79,12 @@
 
       <!-- Ações Principais -->
       <div class="flex items-center gap-2 shrink-0">
+        <button id="headerTratBtn" onclick="openTratativasTab()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/30 transition cursor-pointer" title="Abrir Controle de Tratativas">
+          <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Tratativas</span>
+          <span id="headerTratCount" class="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-500 text-slate-950 font-bold tabular-nums">0</span>
+        </button>
+
         <button id="cloudStatusBtn" onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Sincronização em Nuvem">
           <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
           <span id="cloudStatusText" class="hidden sm:inline">Modo Local</span>
@@ -97,6 +103,9 @@
           <div id="headerMenu" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
             <button onclick="openUploadModal('compare'); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium">
               <i data-lucide="git-compare" class="w-4 h-4 text-indigo-600"></i> Comparar 2 Arquivos
+            </button>
+            <button onclick="openTratativasTab(); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600"></i> Gerenciar Tratativas
             </button>
             <div class="my-1 border-t border-slate-100"></div>
             <button onclick="exportBackupJSON(); toggleHeaderMenu(false);" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
@@ -176,6 +185,27 @@
   <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
 
+    <!-- Alerta Automático de Seriais em Tratativa -->
+    <div id="tratativaAlert" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-amber-950 shadow-sm">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-700"></i>
+        </span>
+        <span id="tratativaAlertText" class="font-medium">Foram encontrados seriais em tratativa na base atual.</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnAlertTratMov" onclick="filterTratativasInMovements()" class="hidden px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+          Ver Movimentações
+        </button>
+        <button id="btnAlertTratInv" onclick="filterTratativasInInventory()" class="hidden px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold transition">
+          Ver na Base Atual
+        </button>
+        <button onclick="openTratativasTab()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">
+          Gerenciar Tratativas
+        </button>
+      </div>
+    </div>
+
     <!-- Alerta de SAPs sem cadastro -->
     <div id="uncatAlert" class="hidden bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-900">
       <div class="flex items-center gap-2">
@@ -195,7 +225,7 @@
         </div>
         <div class="space-y-2">
           <p class="text-sm text-slate-600 max-w-lg mx-auto">
-            Substitua o controle manual no Excel. Faça upload da planilha extraída do sistema Atlas (<code>.xls</code> ou <code>.xlsx</code>) para acompanhar automaticamente entradas, saídas e mudanças de estado por família.
+            Substitua o controle manual no Excel. Faça upload da planilha extraída do sistema Atlas (<code>.xls</code> ou <code>.xlsx</code>) para acompanhar automaticamente entradas, saídas, mudanças de estado por família e alertas de tratativa.
           </p>
         </div>
 
@@ -214,6 +244,10 @@
           <button onclick="openUploadModal('compare')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-semibold transition">
             <i data-lucide="git-compare" class="w-4 h-4 text-indigo-600"></i>
             Comparar 2 Arquivos
+          </button>
+          <button onclick="openTratativasTab()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-sm font-semibold transition">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600"></i>
+            Cadastrar Tratativas
           </button>
         </div>
       </div>
@@ -247,7 +281,7 @@
     <div id="dashboardContent" class="hidden space-y-4">
 
       <!-- 5 CARDS DE KPI -->
-      <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+      <section id="kpiSection" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         <!-- KPI 1: Base Atual -->
         <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
           <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
@@ -337,8 +371,12 @@
         <button data-tab="inventory" onclick="switchTab('inventory')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
           <i data-lucide="layers" class="w-4 h-4"></i> Base Atual Completa
         </button>
+        <button data-tab="tratativas" onclick="switchTab('tratativas')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i> Tratativas
+          <span id="badgeTratCount" class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800 tabular-nums">0</span>
+        </button>
         <button data-tab="catalog" onclick="switchTab('catalog')" class="tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition">
-          <i data-lucide="tag" class="w-4 h-4"></i> Cadastro de Famílias (SAP)
+          <i data-lucide="tag" class="w-4 h-4"></i> Cadastro SAP
         </button>
       </nav>
 
@@ -424,6 +462,7 @@
               <button onclick="setMovTypeFilter('IN')" id="pillMovIn" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Novos / Entradas <span class="ml-1 opacity-80 tabular-nums" id="cntMovIn">0</span></button>
               <button onclick="setMovTypeFilter('OUT')" id="pillMovOut" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Saíram / Baixas <span class="ml-1 opacity-80 tabular-nums" id="cntMovOut">0</span></button>
               <button onclick="setMovTypeFilter('CHANGED')" id="pillMovChanged" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Mudaram de Estado <span class="ml-1 opacity-80 tabular-nums" id="cntMovChanged">0</span></button>
+              <button onclick="setMovTypeFilter('TRAT')" id="pillMovTrat" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">⚠ Em Tratativa <span class="ml-1 opacity-80 tabular-nums" id="cntMovTrat">0</span></button>
             </div>
 
             <div class="flex items-center gap-2">
@@ -528,7 +567,7 @@
       <!-- ==================== ABA 4: BASE ATUAL COMPLETA ==================== -->
       <section id="tab-inventory" class="tab-panel hidden space-y-3">
         <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 flex-1">
             <div class="relative">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
               <input id="invSearch" type="text" oninput="invPage=1; renderInventoryTable()" placeholder="Buscar Série, SAP, Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none" />
@@ -537,6 +576,10 @@
             <select id="invFilterEstado" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
             <select id="invFilterTipo" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
             <select id="invFilterResp" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
+            <label class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 font-semibold cursor-pointer select-none hover:bg-amber-100">
+              <input id="invOnlyTrat" type="checkbox" onchange="invPage=1; renderInventoryTable()" class="rounded text-amber-600 focus:ring-amber-500" />
+              <span>⚠ Só Tratativas</span>
+            </label>
           </div>
           <button onclick="exportInventoryXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
             <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar (.xlsx)
@@ -572,7 +615,158 @@
         </div>
       </section>
 
-      <!-- ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ==================== -->
+      <!-- ==================== ABA 5: TRATATIVAS (ALERTAS E CONTROLE) ==================== -->
+      <section id="tab-tratativas" class="tab-panel hidden space-y-4">
+        <!-- Mini KPIs de Tratativas -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-xs text-slate-500 font-medium">Total em Tratativa</div>
+            <div id="tratKpiTotal" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</div>
+            <div class="text-[11px] text-slate-400">Seriais cadastrados na lista</div>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-3.5 shadow-sm bg-amber-50/30">
+            <div class="text-xs text-amber-800 font-medium">Encontrados na Base Atual</div>
+            <div id="tratKpiInCurr" class="text-2xl font-bold text-amber-600 tabular-nums mt-1">0</div>
+            <div class="text-[11px] text-amber-700/80">Presentes no estoque ativo</div>
+          </div>
+          <div class="bg-white rounded-xl border border-rose-200 p-3.5 shadow-sm bg-rose-50/30">
+            <div class="text-xs text-rose-800 font-medium">Movimentaram no Período</div>
+            <div id="tratKpiMoved" class="text-2xl font-bold text-rose-600 tabular-nums mt-1">0</div>
+            <div class="text-[11px] text-rose-700/80">Entrada, saída ou troca de status</div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+            <div class="text-xs text-slate-500 font-medium">Não Localizados na Base</div>
+            <div id="tratKpiNotFound" class="text-2xl font-bold text-slate-600 tabular-nums mt-1">0</div>
+            <div class="text-[11px] text-slate-400">Fora da base atual selecionada</div>
+          </div>
+        </div>
+
+        <!-- Painel de Cadastro (Unitário / Em Lote / Importação) -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600"></i>
+                Controle de Seriais em Tratativa
+              </h3>
+              <p class="text-xs text-slate-500">Qualquer serial desta lista encontrado na Base Atual ou que movimentar entre D-1 e D dispara alerta automático e fica sincronizado na nuvem.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar Lista (.xlsx / .csv / .txt)
+                <input type="file" accept=".xlsx,.xls,.csv,.txt" class="hidden" onchange="importTratativasFile(event)" />
+              </label>
+              <button onclick="exportTratativasXLSX()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar (.xlsx)
+              </button>
+              <button id="tratClearBtn" onclick="requestClearAllTratativas()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Limpar Lista
+              </button>
+              <span id="tratClearConfirm" class="hidden inline-flex items-center gap-1.5 text-xs">
+                <button onclick="confirmClearAllTratativas()" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">Confirmar limpeza</button>
+                <button onclick="cancelClearAllTratativas()" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Cancelar</button>
+              </span>
+            </div>
+          </div>
+
+          <!-- Alternador Unitário / Lote -->
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+            <button id="tratTabSingleBtn" onclick="switchTratFormMode('single')" class="px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition">
+              Cadastro Unitário
+            </button>
+            <button id="tratTabBatchBtn" onclick="switchTratFormMode('batch')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition">
+              Cadastro em Lote (Colar Lista)
+            </button>
+          </div>
+
+          <!-- Datalist de Motivos -->
+          <datalist id="tratMotivoList">
+            <option value="Em Tratativa"></option>
+            <option value="Divergência"></option>
+            <option value="Extravio"></option>
+            <option value="Auditoria"></option>
+            <option value="Pendência Reversa"></option>
+            <option value="Bloqueio"></option>
+          </datalist>
+
+          <!-- Form Unitário -->
+          <form id="tratFormSingle" onsubmit="saveSingleTratativa(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+            <input id="tratSingleSerial" required placeholder="Número de Série *" class="px-2.5 py-2 rounded-lg border border-slate-300 font-mono uppercase focus:outline-none focus:border-amber-500" />
+            <select id="tratSingleOper" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-amber-500">
+              <option value="SALVADOR">Salvador</option>
+              <option value="FEIRA DE SANTANA">Feira de Santana</option>
+              <option value="ALAGOINHAS">Alagoinhas</option>
+            </select>
+            <input id="tratSingleMotivo" list="tratMotivoList" placeholder="Motivo (ex: Em Tratativa)" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-amber-500" />
+            <input id="tratSingleObs" placeholder="Observação (opcional)" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-amber-500" />
+            <button type="submit" class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+              Salvar Tratativa
+            </button>
+          </form>
+
+          <!-- Form Lote -->
+          <form id="tratFormBatch" onsubmit="saveBatchTratativas(event)" class="hidden space-y-2.5 text-xs">
+            <textarea id="tratBatchInput" rows="5" placeholder="Cole os números de série aqui (um por linha, ou separados por vírgula, ponto e vírgula, espaço ou copiados direto do Excel)..." class="w-full p-2.5 rounded-lg border border-slate-300 font-mono text-xs focus:outline-none focus:border-amber-500"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              <select id="tratBatchOper" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-amber-500">
+                <option value="SALVADOR">Salvador</option>
+                <option value="FEIRA DE SANTANA">Feira de Santana</option>
+                <option value="ALAGOINHAS">Alagoinhas</option>
+              </select>
+              <input id="tratBatchMotivo" list="tratMotivoList" value="Em Tratativa" placeholder="Motivo para o lote" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-amber-500" />
+              <input id="tratBatchObs" placeholder="Observação para o lote (opcional)" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-amber-500" />
+              <button type="submit" class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+                Adicionar Lote
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Filtros e Tabela de Tratativas -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="pillTratAll" onclick="setTratStatusFilter('ALL')" class="px-3 py-1.5 rounded-full font-semibold border transition">Todas <span id="cntTratAll" class="ml-1 opacity-80 tabular-nums">0</span></button>
+              <button id="pillTratInCurr" onclick="setTratStatusFilter('IN_CURR')" class="px-3 py-1.5 rounded-full font-semibold border transition">Na Base Atual <span id="cntTratInCurr" class="ml-1 opacity-80 tabular-nums">0</span></button>
+              <button id="pillTratMoved" onclick="setTratStatusFilter('MOVED')" class="px-3 py-1.5 rounded-full font-semibold border transition">Movimentaram <span id="cntTratMoved" class="ml-1 opacity-80 tabular-nums">0</span></button>
+              <button id="pillTratOut" onclick="setTratStatusFilter('NOT_FOUND')" class="px-3 py-1.5 rounded-full font-semibold border transition">Fora da Base <span id="cntTratOut" class="ml-1 opacity-80 tabular-nums">0</span></button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="tratFilterOper" onchange="renderTratativasTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+                <option value="">Operação: Todas</option>
+                <option value="SALVADOR">Salvador</option>
+                <option value="FEIRA DE SANTANA">Feira de Santana</option>
+                <option value="ALAGOINHAS">Alagoinhas</option>
+              </select>
+              <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                <input id="tratSearch" type="text" oninput="renderTratativasTable()" placeholder="Buscar Série, Motivo ou Obs..." class="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none w-52" />
+              </div>
+              <span id="tratCountLabel" class="text-slate-500 font-medium">0 itens</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[520px]">
+            <table class="w-full text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10">
+                <tr>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Número Série</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Status na Base Atual</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Operação</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Estado / Família (Base)</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Motivo</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Observação</th>
+                  <th class="px-3 py-2.5 text-left font-semibold whitespace-nowrap">Cadastro</th>
+                  <th class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tratTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 6: CADASTRO DE FAMÍLIAS (SAP) ==================== -->
       <section id="tab-catalog" class="tab-panel hidden space-y-4">
         <div id="uncatPanel" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5">
           <div class="flex items-center gap-2 text-rose-900 font-bold text-sm">
@@ -754,7 +948,7 @@
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Atualizar Agora
             </button>
             <button onclick="pushAllLocalToCloud()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
-              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Enviar Bases Locais
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Enviar Dados Locais
             </button>
           </div>
         </div>
@@ -768,7 +962,7 @@
 
         <div id="cloudConfigSection" class="space-y-3 border-t border-slate-100 pt-3">
           <div>
-            <h4 class="font-bold text-slate-800 text-sm">Conectar Banco na Nuvem (para GitHub Pages)</h4>
+            <h4 class="font-bold text-slate-800 text-sm">Conectar Banco na Nuvem</h4>
             <p class="text-slate-500 mt-0.5">
               Cole abaixo o bloco <code>firebaseConfig</code> do seu projeto (ou JSON). Depois, clique em <strong>Copiar trecho para o index.html</strong> para que qualquer computador já abra conectado automaticamente.
             </p>
@@ -796,13 +990,13 @@
 
           <div id="cloudSnippetBox" class="hidden p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-bold text-indigo-950">Fixar em todas as máquinas (GitHub Pages):</span>
+              <span class="font-bold text-indigo-950">Fixar em todas as máquinas:</span>
               <button onclick="copyCloudSnippet()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar trecho para o index.html
               </button>
             </div>
             <p class="text-[11px] text-indigo-900">
-              Substitua a seção <code>0. CONFIGURAÇÃO DA NUVEM</code> no seu arquivo <code>index.html</code> no GitHub pelo trecho copiado. Assim, qualquer computador que abrir o link já carrega tudo da nuvem automaticamente.
+              Substitua a seção <code>0. CONFIGURAÇÃO DA NUVEM</code> no seu arquivo <code>index.html</code> no GitHub pelo trecho copiado. Assim, qualquer computador que abrir o link já carrega bases, cadastro SAP e tratativas automaticamente.
             </p>
           </div>
         </div>
@@ -866,7 +1060,7 @@
   <!-- ==================== JAVASCRIPT PRINCIPAL ==================== -->
   <script>
     // =========================================================================
-    // 0. CONFIGURAÇÃO DA NUVEM (FIXA A CONEXÃO NO GITHUB PAGES)
+    // 0. CONFIGURAÇÃO DA NUVEM (FIXA A CONEXÃO NO GITHUB / CLOUDFLARE)
     // =========================================================================
     const CLOUD_CONFIG = {
       apiKey: "AIzaSyA3qdGdasTkEgNBIryE2bYz3k-6q3g8mhQ",
@@ -878,6 +1072,10 @@
       measurementId: "G-SDLRY5F5D1"
     };
     const CLOUD_WORKSPACE_ID = 'movimentacoes-serializados';
+
+    // Lista inicial opcional de seriais em tratativa (pré-carregada apenas se o banco local estiver vazio)
+    // Envie ou importe sua lista de 168 seriais de Salvador na aba "Tratativas" para salvar e sincronizar na nuvem.
+    const DEFAULT_TRATATIVAS = [];
 
     // =========================================================================
     // 1. CATÁLOGO PADRÃO (99 CÓDIGOS SAP REAIS)
@@ -991,6 +1189,7 @@
 
     let db = null;
     let catalogMap = new Map();
+    let tratativasMap = new Map(); // normalizedSerial -> { serial, oper, motivo, obs, createdAt, updatedAt }
     let allSnapshotsMap = new Map();
     let selectedOperation = 'ALL';
 
@@ -1007,7 +1206,8 @@
     let rightChartMode = 'dist';
     let summarySort = { key: 'totalMov', dir: 'desc' };
 
-    let movTypeFilter = 'ALL';
+    let movTypeFilter = 'ALL'; // 'ALL' | 'IN' | 'OUT' | 'CHANGED' | 'TRAT'
+    let tratStatusFilter = 'ALL'; // 'ALL' | 'IN_CURR' | 'MOVED' | 'NOT_FOUND'
     let movPage = 1;
     let invPage = 1;
     let compResult = null;
@@ -1031,6 +1231,7 @@
     let cloudUnsubs = [];
     let cloudLastSync = null;
     let cloudKnownIds = new Set();
+    let lastTratativasUpdatedAt = '';
 
     // =========================================================================
     // 3. UTILITÁRIOS E FORMATAÇÃO
@@ -1039,7 +1240,7 @@
 
     const fmtDateBR = (iso) => {
       if (!iso) return '-';
-      const parts = String(iso).split('-');
+      const parts = String(iso).slice(0, 10).split('-');
       if (parts.length !== 3) return iso;
       return `${parts[2]}/${parts[1]}/${parts[0]}`;
     };
@@ -1060,6 +1261,10 @@
         .replace(/'/g, '&#39;');
     }
 
+    function safeJsArg(str) {
+      return escapeHTML(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    }
+
     function normalizeSAP(raw) {
       const s = String(raw ?? '').trim().toUpperCase();
       if (!s) return '';
@@ -1067,6 +1272,10 @@
         return s.replace(/^0+/, '') || '0';
       }
       return s;
+    }
+
+    function normalizeSerial(raw) {
+      return String(raw ?? '').trim().toUpperCase();
     }
 
     function normalizeHeader(h) {
@@ -1189,12 +1398,22 @@
       }
     }
 
+    function getTratativaInfo(serial) {
+      return tratativasMap.get(normalizeSerial(serial)) || null;
+    }
+
+    function buildTratativaBadgeHTML(trat) {
+      if (!trat) return '';
+      const tip = `${trat.motivo || 'Em Tratativa'}${trat.obs ? ' — ' + trat.obs : ''} (${formatOperationLabel(trat.oper || 'SALVADOR')})`;
+      return `<span title="${escapeHTML(tip)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">⚠ TRATATIVA</span>`;
+    }
+
     // =========================================================================
-    // 4. ARMAZENAMENTO LOCAL (INDEXEDDB)
+    // 4. ARMAZENAMENTO LOCAL (INDEXEDDB v4)
     // =========================================================================
     function openDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open('AtlasTrackDB', 3);
+        const req = indexedDB.open('AtlasTrackDB', 4);
         req.onupgradeneeded = (e) => {
           const idb = e.target.result;
           if (!idb.objectStoreNames.contains('catalog')) {
@@ -1208,6 +1427,9 @@
           }
           if (!idb.objectStoreNames.contains('settings')) {
             idb.createObjectStore('settings', { keyPath: 'key' });
+          }
+          if (!idb.objectStoreNames.contains('tratativas')) {
+            idb.createObjectStore('tratativas', { keyPath: 'serial' });
           }
         };
         req.onsuccess = (e) => resolve(e.target.result);
@@ -1539,7 +1761,7 @@
         if (code.includes('admin-restricted-operation') || code.includes('operation-not-allowed')) {
           cloudError = 'Ative o "Login Anônimo" em Segurança → Authentication no painel do Firebase.';
         } else if (code.includes('permission-denied')) {
-          cloudError = 'Permissão negada no Firestore. Verifique se as Regras foram publicadas no Passo 2.';
+          cloudError = 'Permissão negada no Firestore. Verifique se as Regras foram publicadas no Firebase.';
         } else {
           cloudError = err?.message || 'Falha de conexão com o Firebase.';
         }
@@ -1635,6 +1857,66 @@
       }
     }
 
+    async function pushTratativasToCloud() {
+      const updatedAt = new Date().toISOString();
+      lastTratativasUpdatedAt = updatedAt;
+      try {
+        await dbPut('settings', { key: 'tratativas_meta', updatedAt });
+      } catch (_) {}
+
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return false;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+      try {
+        const ref = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'tratativas_data', 'main');
+        await sdk.setDoc(ref, {
+          itemsJson: JSON.stringify(Array.from(tratativasMap.values())),
+          count: tratativasMap.size,
+          updatedAt
+        });
+        cloudLastSync = new Date();
+        updateCloudStatusUI();
+        return true;
+      } catch (err) {
+        console.warn('Erro ao sincronizar tratativas:', err);
+        showToast('Tratativas salvas localmente, mas falhou ao sincronizar na nuvem.', 'warning');
+        return false;
+      }
+    }
+
+    async function applyRemoteTratativas(data) {
+      if (!data || !data.itemsJson) return false;
+      const remoteUpdatedAt = String(data.updatedAt || '');
+      if (lastTratativasUpdatedAt && remoteUpdatedAt && remoteUpdatedAt <= lastTratativasUpdatedAt) {
+        return false;
+      }
+      const items = JSON.parse(data.itemsJson);
+      if (!Array.isArray(items)) return false;
+
+      await dbClear('tratativas');
+      tratativasMap.clear();
+      for (const raw of items) {
+        const serial = normalizeSerial(raw.serial);
+        if (!serial) continue;
+        const item = {
+          serial,
+          oper: normalizeOperation(raw.oper || 'SALVADOR'),
+          motivo: String(raw.motivo || 'Em Tratativa').trim() || 'Em Tratativa',
+          obs: String(raw.obs || '').trim(),
+          createdAt: raw.createdAt || new Date().toISOString(),
+          updatedAt: raw.updatedAt || remoteUpdatedAt || new Date().toISOString()
+        };
+        await dbPut('tratativas', item);
+        tratativasMap.set(serial, item);
+      }
+
+      if (remoteUpdatedAt) {
+        lastTratativasUpdatedAt = remoteUpdatedAt;
+        await dbPut('settings', { key: 'tratativas_meta', updatedAt: remoteUpdatedAt });
+      }
+      return true;
+    }
+
     async function pullSnapshotFromCloud(meta) {
       if (!cloudDb || !window.__CloudSDK || !meta || !meta.id) return false;
       const sdk = window.__CloudSDK;
@@ -1682,6 +1964,7 @@
       try {
         let changed = false;
 
+        // 1) Catálogo SAP
         const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
         const catSnap = await sdk.getDoc(catRef);
         if (catSnap.exists() && catSnap.data().itemsJson) {
@@ -1707,6 +1990,18 @@
           }
         }
 
+        // 2) Tratativas
+        const tratRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'tratativas_data', 'main');
+        const tratSnap = await sdk.getDoc(tratRef);
+        if (tratSnap.exists()) {
+          const tratChanged = await applyRemoteTratativas(tratSnap.data());
+          if (tratChanged) changed = true;
+        } else if (tratativasMap.size > 0) {
+          // Primeira vez com dados locais: envia para a nuvem
+          await pushTratativasToCloud();
+        }
+
+        // 3) Snapshots
         const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
         const metaSnaps = await sdk.getDocs(metaCol);
 
@@ -1820,35 +2115,46 @@
         } catch (_) {}
       }, () => {});
 
-      cloudUnsubs.push(unsubMeta, unsubCat);
+      const tratRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'tratativas_data', 'main');
+      const unsubTrat = sdk.onSnapshot(tratRef, async (docSnap) => {
+        if (!docSnap.exists()) return;
+        try {
+          const changed = await applyRemoteTratativas(docSnap.data());
+          if (changed) {
+            cloudLastSync = new Date();
+            refreshAll();
+            updateCloudStatusUI();
+          }
+        } catch (_) {}
+      }, () => {});
+
+      cloudUnsubs.push(unsubMeta, unsubCat, unsubTrat);
     }
 
     async function pushAllLocalToCloud() {
       if (!cloudConnected || !cloudDb || !cloudUser) {
-        showToast('Conecte-se à nuvem antes de enviar as bases locais.', 'warning');
+        showToast('Conecte-se à nuvem antes de enviar os dados locais.', 'warning');
         return;
       }
 
       const stored = await dbGetAll('snapshots_v2');
       const valid = stored.filter(s => s && !s.isSimulation);
-      if (valid.length === 0) {
-        await pushCatalogToCloud();
-        showToast('Nenhuma base local para enviar. Catálogo SAP sincronizado!', 'info');
-        return;
-      }
 
-      setLoading(true, 'Enviando bases locais para a nuvem...', `0 de ${valid.length} bases enviadas`);
+      setLoading(true, 'Enviando dados locais para a nuvem...', `Sincronizando catálogo SAP e tratativas...`);
       try {
         await pushCatalogToCloud();
+        if (tratativasMap.size > 0) {
+          await pushTratativasToCloud();
+        }
         let sent = 0;
         for (const s of valid) {
           setLoading(true, 'Enviando bases locais para a nuvem...', `${sent + 1} de ${valid.length}: ${formatOperationLabel(s.operation)} (${fmtDateBR(s.date)})`);
           const ok = await pushSnapshotToCloud(s);
           if (ok) sent++;
         }
-        showToast(`${sent} base(s) e cadastro SAP enviados para a nuvem com sucesso!`, 'success');
+        showToast(`${sent} base(s), catálogo SAP e ${tratativasMap.size} tratativa(s) sincronizados com a nuvem!`, 'success');
       } catch (err) {
-        showToast('Erro ao enviar bases locais: ' + err.message, 'error');
+        showToast('Erro ao enviar dados locais: ' + err.message, 'error');
       } finally {
         setLoading(false);
         updateCloudStatusUI();
@@ -2056,7 +2362,7 @@
     }
 
     // =========================================================================
-    // 6. MOTOR DE COMPARAÇÃO (D-1 vs D POR ESCOPO DE ESTADO)
+    // 6. MOTOR DE COMPARAÇÃO (D-1 vs D POR ESCOPO DE ESTADO + TRATATIVAS)
     // =========================================================================
     function getCatalogInfo(sap, fallbackModelo = '') {
       const clean = normalizeSAP(sap);
@@ -2094,7 +2400,11 @@
       const prevSnap = (prevDate && prevDate !== 'NONE') ? snapshotsCache.get(prevDate) : null;
 
       const currMap = new Map();
-      for (const r of currSnap.records) currMap.set(r.serial, r);
+      const currNormMap = new Map();
+      for (const r of currSnap.records) {
+        currMap.set(r.serial, r);
+        currNormMap.set(normalizeSerial(r.serial), r);
+      }
 
       const prevMap = new Map();
       if (prevSnap) {
@@ -2157,6 +2467,7 @@
               transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
             }
 
+            const trat = getTratativaInfo(serial);
             movements.push({
               movType: 'IN',
               subType,
@@ -2169,7 +2480,8 @@
               estadoPrev: rA ? rA.estado : '-',
               estadoCurr: rB.estado,
               resp: rB.resp,
-              dataAlt: rB.dataAlt
+              dataAlt: rB.dataAlt,
+              tratativa: trat
             });
           } else if (inB && inA && (rA.estado !== rB.estado || (selectedOperation === 'ALL' && rA.oper !== rB.oper))) {
             totalChanged++;
@@ -2182,6 +2494,7 @@
             }
 
             const movedOp = selectedOperation === 'ALL' && rA.oper !== rB.oper;
+            const trat = getTratativaInfo(serial);
             movements.push({
               movType: 'CHANGED',
               subType: movedOp && rA.estado === rB.estado ? `Transf. (${rA.oper} → ${rB.oper})` : 'Mudou de Estado',
@@ -2194,7 +2507,8 @@
               estadoPrev: rA.estado,
               estadoCurr: rB.estado,
               resp: rB.resp,
-              dataAlt: rB.dataAlt
+              dataAlt: rB.dataAlt,
+              tratativa: trat
             });
           }
         }
@@ -2225,6 +2539,7 @@
               transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
             }
 
+            const trat = getTratativaInfo(serial);
             movements.push({
               movType: 'OUT',
               subType,
@@ -2237,10 +2552,24 @@
               estadoPrev: rA.estado,
               estadoCurr: rB ? rB.estado : '-',
               resp: (rB ? rB.resp : rA.resp),
-              dataAlt: (rB ? rB.dataAlt : rA.dataAlt)
+              dataAlt: (rB ? rB.dataAlt : rA.dataAlt),
+              tratativa: trat
             });
           }
         }
+      }
+
+      // Cruzamento de Tratativas com Base Atual (completa) e Movimentações
+      const movTratMap = new Map();
+      for (const m of movements) {
+        if (m.tratativa) {
+          movTratMap.set(normalizeSerial(m.serial), m);
+        }
+      }
+
+      let tratInCurrCount = 0;
+      for (const normSerial of tratativasMap.keys()) {
+        if (currNormMap.has(normSerial)) tratInCurrCount++;
       }
 
       const families = Array.from(famMap.values()).map(f => {
@@ -2270,7 +2599,13 @@
         movements,
         stateDist,
         transitions,
-        uncatSaps
+        uncatSaps,
+        currNormMap,
+        tratStats: {
+          inCurrCount: tratInCurrCount,
+          inMovCount: movTratMap.size,
+          movTratMap
+        }
       };
     }
 
@@ -2321,7 +2656,7 @@
         const snapCnt = countByOp.get(op) || 0;
         const isActive = selectedOperation === op;
         pills.push(`
-          <button onclick="setSelectedOperation('${escapeHTML(op)}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold border transition ${isActive ? activeCls : idleCls}">
+          <button onclick="setSelectedOperation('${safeJsArg(op)}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold border transition ${isActive ? activeCls : idleCls}">
             <span class="w-1.5 h-1.5 rounded-full ${snapCnt > 0 ? (isActive ? 'bg-emerald-300' : 'bg-emerald-500') : 'bg-slate-300'}"></span>
             <span>${escapeHTML(formatOperationLabel(op))}</span>
             ${snapCnt > 0 ? `<span class="text-[10px] ${isActive ? 'text-indigo-100' : 'text-slate-400'} tabular-nums">(${snapCnt}d)</span>` : ''}
@@ -2356,32 +2691,120 @@
       }
     }
 
+    function openTratativasTab() {
+      currentTab = 'tratativas';
+      refreshAll();
+      switchTab('tratativas');
+    }
+
+    function updateTratativasBadges() {
+      const total = tratativasMap.size;
+      const hCnt = document.getElementById('headerTratCount');
+      const bCnt = document.getElementById('badgeTratCount');
+      if (hCnt) hCnt.textContent = fmtInt(total);
+      if (bCnt) bCnt.textContent = fmtInt(total);
+    }
+
+    function renderTratativaAlert() {
+      const alertEl = document.getElementById('tratativaAlert');
+      if (!alertEl) return;
+
+      if (!compResult || tratativasMap.size === 0) {
+        alertEl.classList.add('hidden');
+        return;
+      }
+
+      const { inCurrCount, inMovCount } = compResult.tratStats;
+      if (inCurrCount === 0 && inMovCount === 0) {
+        alertEl.classList.add('hidden');
+        return;
+      }
+
+      alertEl.classList.remove('hidden');
+      const parts = [];
+      if (inCurrCount > 0) parts.push(`<strong>${fmtInt(inCurrCount)}</strong> serial(is) em tratativa na Base Atual`);
+      if (inMovCount > 0) parts.push(`<strong>${fmtInt(inMovCount)}</strong> movimentaram no período`);
+
+      document.getElementById('tratativaAlertText').innerHTML =
+        `Alerta de Tratativa (${escapeHTML(formatOperationLabel(selectedOperation))}): ${parts.join(' e ')}.`;
+
+      document.getElementById('btnAlertTratMov').classList.toggle('hidden', inMovCount === 0);
+      document.getElementById('btnAlertTratInv').classList.toggle('hidden', inCurrCount === 0);
+    }
+
+    function filterTratativasInMovements() {
+      switchTab('movements');
+      resetMovFilters();
+      setMovTypeFilter('TRAT');
+    }
+
+    function filterTratativasInInventory() {
+      switchTab('inventory');
+      document.getElementById('invSearch').value = '';
+      document.getElementById('invFilterFamilia').value = '';
+      document.getElementById('invFilterEstado').value = '';
+      document.getElementById('invFilterTipo').value = '';
+      document.getElementById('invFilterResp').value = '';
+      document.getElementById('invOnlyTrat').checked = true;
+      invPage = 1;
+      renderInventoryTable();
+    }
+
     function refreshAll() {
+      updateTratativasBadges();
       const hasAnyData = allSnapshotsMap.size > 0;
-      document.getElementById('emptyState').classList.toggle('hidden', hasAnyData);
-      document.getElementById('contextBar').classList.toggle('hidden', !hasAnyData);
+      const isTratView = currentTab === 'tratativas';
 
       if (!hasAnyData) {
+        document.getElementById('contextBar').classList.add('hidden');
         document.getElementById('opEmptyState').classList.add('hidden');
-        document.getElementById('dashboardContent').classList.add('hidden');
+        document.getElementById('uncatAlert').classList.add('hidden');
+        document.getElementById('tratativaAlert').classList.add('hidden');
+        compResult = null;
+
+        if (isTratView) {
+          document.getElementById('emptyState').classList.add('hidden');
+          document.getElementById('dashboardContent').classList.remove('hidden');
+          document.getElementById('kpiSection').classList.add('hidden');
+          renderTratativasTable();
+        } else {
+          document.getElementById('emptyState').classList.remove('hidden');
+          document.getElementById('dashboardContent').classList.add('hidden');
+        }
         lucide.createIcons();
         return;
       }
 
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('contextBar').classList.remove('hidden');
       renderOperationSelector();
       rebuildActiveSnapshots();
 
       const hasOpData = snapshotsList.length > 0;
       document.getElementById('dateScopeRow').classList.toggle('hidden', !hasOpData);
-      document.getElementById('opEmptyState').classList.toggle('hidden', hasOpData);
-      document.getElementById('dashboardContent').classList.toggle('hidden', !hasOpData);
 
       if (!hasOpData) {
-        document.getElementById('opEmptyName').textContent = formatOperationLabel(selectedOperation);
+        compResult = null;
         document.getElementById('uncatAlert').classList.add('hidden');
+        document.getElementById('tratativaAlert').classList.add('hidden');
+        document.getElementById('kpiSection').classList.add('hidden');
+
+        if (isTratView) {
+          document.getElementById('opEmptyState').classList.add('hidden');
+          document.getElementById('dashboardContent').classList.remove('hidden');
+          renderTratativasTable();
+        } else {
+          document.getElementById('opEmptyName').textContent = formatOperationLabel(selectedOperation);
+          document.getElementById('opEmptyState').classList.remove('hidden');
+          document.getElementById('dashboardContent').classList.add('hidden');
+        }
         lucide.createIcons();
         return;
       }
+
+      document.getElementById('opEmptyState').classList.add('hidden');
+      document.getElementById('dashboardContent').classList.remove('hidden');
+      document.getElementById('kpiSection').classList.remove('hidden');
 
       populateDateSelectors();
       updateAvailableStates();
@@ -2390,6 +2813,7 @@
       compResult = computeComparison();
       if (!compResult) return;
 
+      renderTratativaAlert();
       renderUncatAlert();
       renderKPIs();
       renderSummaryTable();
@@ -2398,6 +2822,7 @@
       renderMovementsTable();
       renderHistoryTab();
       renderInventoryTable();
+      renderTratativasTable();
       renderCatalogTable();
 
       document.getElementById('badgeMovCount').textContent = fmtInt(compResult.movements.length);
@@ -2578,7 +3003,7 @@
           const pctStr = compResult.hasPrev ? `${f.varPct > 0 ? '+' : ''}${f.varPct.toFixed(1).replace('.', ',')}%` : '-';
           const isUncat = f.familia === 'SEM CADASTRO';
           return `
-            <tr onclick="drillDownFamily('${escapeHTML(f.familia)}')" class="hover:bg-indigo-50/50 cursor-pointer transition">
+            <tr onclick="drillDownFamily('${safeJsArg(f.familia)}')" class="hover:bg-indigo-50/50 cursor-pointer transition">
               <td class="sticky-col bg-white px-3.5 py-2 text-left font-semibold ${isUncat ? 'text-rose-600' : 'text-slate-800'} whitespace-nowrap">${escapeHTML(f.familia)}</td>
               <td class="px-3 py-2 text-center tabular-nums text-slate-600 whitespace-nowrap">${fmtInt(f.prev)}</td>
               <td class="px-3 py-2 text-center tabular-nums ${f.inCount > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400'} whitespace-nowrap">${f.inCount > 0 ? '+' + fmtInt(f.inCount) : '0'}</td>
@@ -2756,7 +3181,8 @@
       const resp = document.getElementById('movFilterResp').value;
 
       return compResult.movements.filter(m => {
-        if (movTypeFilter !== 'ALL' && m.movType !== movTypeFilter) return false;
+        if (movTypeFilter === 'TRAT' && !m.tratativa) return false;
+        if (movTypeFilter !== 'ALL' && movTypeFilter !== 'TRAT' && m.movType !== movTypeFilter) return false;
         if (fam && m.familia !== fam) return false;
         if (est && m.estadoCurr !== est && m.estadoPrev !== est) return false;
         if (tipo && m.tipo !== tipo) return false;
@@ -2773,14 +3199,18 @@
       document.getElementById('cntMovIn').textContent = fmtInt(all.filter(m => m.movType === 'IN').length);
       document.getElementById('cntMovOut').textContent = fmtInt(all.filter(m => m.movType === 'OUT').length);
       document.getElementById('cntMovChanged').textContent = fmtInt(all.filter(m => m.movType === 'CHANGED').length);
+      document.getElementById('cntMovTrat').textContent = fmtInt(all.filter(m => !!m.tratativa).length);
 
-      const pillStyle = (id, active, activeCls) => {
-        document.getElementById(id).className = `mov-pill px-3 py-1.5 rounded-full font-semibold border transition ${active ? activeCls : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`;
+      const pillStyle = (id, active, activeCls, idleCls = 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50') => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = `mov-pill px-3 py-1.5 rounded-full font-semibold border transition ${active ? activeCls : idleCls}`;
       };
       pillStyle('pillMovAll', movTypeFilter === 'ALL', 'bg-slate-900 text-white border-slate-900');
       pillStyle('pillMovIn', movTypeFilter === 'IN', 'bg-emerald-600 text-white border-emerald-600');
       pillStyle('pillMovOut', movTypeFilter === 'OUT', 'bg-rose-600 text-white border-rose-600');
       pillStyle('pillMovChanged', movTypeFilter === 'CHANGED', 'bg-amber-500 text-white border-amber-500');
+      pillStyle('pillMovTrat', movTypeFilter === 'TRAT', 'bg-amber-600 text-white border-amber-700', 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100');
 
       const filtered = getFilteredMovements();
       const pageSize = parseInt(document.getElementById('movPageSize').value, 10) || 50;
@@ -2801,8 +3231,9 @@
             ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">- ${escapeHTML(m.subType)}</span>`
             : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">⇄ ${escapeHTML(m.subType)}</span>`;
 
+          const rowCls = m.tratativa ? 'bg-amber-50/70 hover:bg-amber-100/70 border-l-4 border-l-amber-500' : 'hover:bg-slate-50';
           return `
-            <tr class="hover:bg-slate-50">
+            <tr class="${rowCls}">
               <td class="px-3 py-2 whitespace-nowrap">${badge}</td>
               <td class="px-3 py-2 whitespace-nowrap">
                 <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(m.oper || '-'))}</span>
@@ -2810,9 +3241,10 @@
               <td class="px-3 py-2 font-mono text-slate-900 font-medium whitespace-nowrap">
                 <div class="flex items-center gap-1.5">
                   <span>${escapeHTML(m.serial)}</span>
-                  <button onclick="copyText('${escapeHTML(m.serial)}')" title="Copiar serial" class="text-slate-400 hover:text-indigo-600">
+                  <button onclick="copyText('${safeJsArg(m.serial)}')" title="Copiar serial" class="text-slate-400 hover:text-indigo-600">
                     <i data-lucide="copy" class="w-3 h-3"></i>
                   </button>
+                  ${buildTratativaBadgeHTML(m.tratativa)}
                 </div>
               </td>
               <td class="px-3 py-2 font-medium text-slate-700 whitespace-nowrap">${escapeHTML(m.familia)}</td>
@@ -2935,7 +3367,7 @@
             </div>
             <div class="text-[11px] text-slate-500 truncate">${escapeHTML(s.fileName)} • ${fmtInt(s.count)} seriais</div>
           </div>
-          <button onclick="deleteSnapshot('${escapeHTML(s.id)}')" title="Excluir base" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+          <button onclick="deleteSnapshot('${safeJsArg(s.id)}')" title="Excluir base" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
@@ -2966,17 +3398,20 @@
       const est = document.getElementById('invFilterEstado').value;
       const tipo = document.getElementById('invFilterTipo').value;
       const resp = document.getElementById('invFilterResp').value;
+      const onlyTrat = document.getElementById('invOnlyTrat')?.checked;
 
       const out = [];
       for (const r of snap.records) {
-        if (!isInScope(r.estado)) continue;
+        const trat = getTratativaInfo(r.serial);
+        if (onlyTrat && !trat) continue;
+        if (!onlyTrat && !isInScope(r.estado)) continue;
         const cat = getCatalogInfo(r.sap, r.modelo);
         if (fam && cat.familia !== fam) continue;
         if (est && r.estado !== est) continue;
         if (tipo && r.tipo !== tipo) continue;
         if (resp && r.resp !== resp) continue;
         if (q && !(r.serial.toLowerCase().includes(q) || r.sap.toLowerCase().includes(q) || r.modelo.toLowerCase().includes(q))) continue;
-        out.push({ ...r, familia: cat.familia, valor: cat.valor });
+        out.push({ ...r, familia: cat.familia, valor: cat.valor, tratativa: trat });
       }
       return out;
     }
@@ -2992,21 +3427,33 @@
       const tbody = document.getElementById('invTbody');
       tbody.innerHTML = slice.length === 0
         ? `<tr><td colspan="9" class="py-10 text-center text-slate-400">Nenhum equipamento encontrado.</td></tr>`
-        : slice.map(r => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(r.oper || '-'))}</span></td>
-            <td class="px-3 py-2 font-mono text-slate-900 font-medium whitespace-nowrap">${escapeHTML(r.serial)}</td>
-            <td class="px-3 py-2 font-medium text-slate-700 whitespace-nowrap">${escapeHTML(r.familia)}</td>
-            <td class="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">${escapeHTML(r.sap)}</td>
-            <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${escapeHTML(r.tipo || '-')}</td>
-            <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate">${escapeHTML(r.modelo)}</td>
-            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHTML(r.estado)}</span></td>
-            <td class="px-3 py-2 text-slate-600 max-w-[160px] truncate">${escapeHTML(r.resp || '-')}</td>
-            <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(r.dataAlt || '-')}</td>
-          </tr>
-        `).join('');
+        : slice.map(r => {
+          const rowCls = r.tratativa ? 'bg-amber-50/70 hover:bg-amber-100/70 border-l-4 border-l-amber-500' : 'hover:bg-slate-50';
+          return `
+            <tr class="${rowCls}">
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(r.oper || '-'))}</span></td>
+              <td class="px-3 py-2 font-mono text-slate-900 font-medium whitespace-nowrap">
+                <div class="flex items-center gap-1.5">
+                  <span>${escapeHTML(r.serial)}</span>
+                  <button onclick="copyText('${safeJsArg(r.serial)}')" title="Copiar serial" class="text-slate-400 hover:text-indigo-600">
+                    <i data-lucide="copy" class="w-3 h-3"></i>
+                  </button>
+                  ${buildTratativaBadgeHTML(r.tratativa)}
+                </div>
+              </td>
+              <td class="px-3 py-2 font-medium text-slate-700 whitespace-nowrap">${escapeHTML(r.familia)}</td>
+              <td class="px-3 py-2 font-mono text-slate-500 whitespace-nowrap">${escapeHTML(r.sap)}</td>
+              <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${escapeHTML(r.tipo || '-')}</td>
+              <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate">${escapeHTML(r.modelo)}</td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHTML(r.estado)}</span></td>
+              <td class="px-3 py-2 text-slate-600 max-w-[160px] truncate">${escapeHTML(r.resp || '-')}</td>
+              <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(r.dataAlt || '-')}</td>
+            </tr>
+          `;
+        }).join('');
 
       document.getElementById('invPageInfo').textContent = `Mostrando ${filtered.length === 0 ? 0 : start + 1}–${Math.min(start + pageSize, filtered.length)} de ${fmtInt(filtered.length)} (Pág. ${invPage}/${totalPages})`;
+      lucide.createIcons();
     }
 
     function changeInvPage(delta) {
@@ -3014,13 +3461,407 @@
       renderInventoryTable();
     }
 
-    // ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ====================
+    // ==================== ABA 5: TRATATIVAS ====================
+    function switchTratFormMode(mode) {
+      const isSingle = mode === 'single';
+      document.getElementById('tratFormSingle').classList.toggle('hidden', !isSingle);
+      document.getElementById('tratFormBatch').classList.toggle('hidden', isSingle);
+      document.getElementById('tratTabSingleBtn').className = isSingle
+        ? 'px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('tratTabBatchBtn').className = !isSingle
+        ? 'px-3 py-1.5 rounded-md bg-white text-slate-900 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition';
+    }
+
+    function setTratStatusFilter(status) {
+      tratStatusFilter = status;
+      renderTratativasTable();
+    }
+
+    async function saveSingleTratativa(e) {
+      e.preventDefault();
+      const serial = normalizeSerial(document.getElementById('tratSingleSerial').value);
+      if (!serial) return;
+      const oper = normalizeOperation(document.getElementById('tratSingleOper').value || 'SALVADOR');
+      const motivo = document.getElementById('tratSingleMotivo').value.trim() || 'Em Tratativa';
+      const obs = document.getElementById('tratSingleObs').value.trim();
+      const now = new Date().toISOString();
+      const existing = tratativasMap.get(serial);
+
+      const item = {
+        serial,
+        oper,
+        motivo,
+        obs,
+        createdAt: existing ? existing.createdAt : now,
+        updatedAt: now
+      };
+      await dbPut('tratativas', item);
+      tratativasMap.set(serial, item);
+      await pushTratativasToCloud();
+
+      e.target.reset();
+      document.getElementById('tratSingleOper').value = oper;
+      showToast(`Serial ${serial} salvo em Tratativas.`, 'success');
+      refreshAll();
+    }
+
+    function parseSerialsFromText(text) {
+      const tokens = String(text || '').split(/[\r\n,;|\t\s]+/);
+      const unique = [];
+      const seen = new Set();
+      for (const t of tokens) {
+        const clean = normalizeSerial(t);
+        if (!clean || clean.length < 3 || seen.has(clean)) continue;
+        seen.add(clean);
+        unique.push(clean);
+      }
+      return unique;
+    }
+
+    async function saveBatchTratativas(e) {
+      e.preventDefault();
+      const raw = document.getElementById('tratBatchInput').value;
+      const serials = parseSerialsFromText(raw);
+      if (serials.length === 0) {
+        showToast('Nenhum número de série válido encontrado no texto.', 'warning');
+        return;
+      }
+
+      const oper = normalizeOperation(document.getElementById('tratBatchOper').value || 'SALVADOR');
+      const motivo = document.getElementById('tratBatchMotivo').value.trim() || 'Em Tratativa';
+      const obs = document.getElementById('tratBatchObs').value.trim();
+      const now = new Date().toISOString();
+
+      let added = 0, updated = 0;
+      for (const serial of serials) {
+        const existing = tratativasMap.get(serial);
+        const item = {
+          serial,
+          oper,
+          motivo,
+          obs,
+          createdAt: existing ? existing.createdAt : now,
+          updatedAt: now
+        };
+        await dbPut('tratativas', item);
+        tratativasMap.set(serial, item);
+        if (existing) updated++; else added++;
+      }
+
+      await pushTratativasToCloud();
+      document.getElementById('tratBatchInput').value = '';
+      showToast(`Lote processado: ${added} novo(s), ${updated} atualizado(s).`, 'success');
+      refreshAll();
+    }
+
+    async function importTratativasFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLoading(true, 'Importando lista de tratativas...', file.name);
+      try {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const now = new Date().toISOString();
+        const defaultOp = selectedOperation !== 'ALL' ? selectedOperation : 'SALVADOR';
+        let rowsToSave = [];
+
+        if (ext === 'txt') {
+          const text = await file.text();
+          const lines = text.split(/\r?\n/);
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            if (trimmed.includes(';') || trimmed.includes('\t')) {
+              const parts = trimmed.split(/[;\t]/).map(p => p.trim());
+              const s = normalizeSerial(parts[0]);
+              if (!s || normalizeHeader(s).includes('serie') || normalizeHeader(s).includes('serial')) continue;
+              rowsToSave.push({
+                serial: s,
+                motivo: parts[1] || 'Em Tratativa',
+                obs: parts[2] || '',
+                oper: parts[3] ? normalizeOperation(parts[3]) : defaultOp
+              });
+            } else {
+              for (const s of parseSerialsFromText(trimmed)) {
+                if (normalizeHeader(s).includes('serie') || normalizeHeader(s).includes('serial')) continue;
+                rowsToSave.push({ serial: s, motivo: 'Em Tratativa', obs: '', oper: defaultOp });
+              }
+            }
+          }
+        } else {
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array', cellText: true, cellDates: false });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+          if (matrix.length === 0) throw new Error('Arquivo vazio.');
+
+          let headerIdx = -1;
+          for (let i = 0; i < Math.min(5, matrix.length); i++) {
+            const norm = matrix[i].map(normalizeHeader);
+            if (norm.some(h => h.includes('serie') || h.includes('serial') || h.includes('equipamento'))) {
+              headerIdx = i;
+              break;
+            }
+          }
+
+          if (headerIdx !== -1) {
+            const headers = matrix[headerIdx].map(normalizeHeader);
+            const findCol = (pats) => headers.findIndex(h => pats.some(p => h.includes(p)));
+            const idxSerial = findCol(['numero serie', 'n serie', 'serial', 'serie', 'equipamento']);
+            const idxOper = findCol(['operacao', 'cidade', 'praca', 'base']);
+            const idxMotivo = findCol(['motivo', 'tratativa', 'status', 'tipo']);
+            const idxObs = findCol(['obs', 'observacao', 'detalhe', 'comentario']);
+
+            for (let i = headerIdx + 1; i < matrix.length; i++) {
+              const row = matrix[i];
+              if (!row) continue;
+              const s = normalizeSerial(row[idxSerial !== -1 ? idxSerial : 0]);
+              if (!s) continue;
+              rowsToSave.push({
+                serial: s,
+                oper: idxOper !== -1 && row[idxOper] ? normalizeOperation(row[idxOper]) : defaultOp,
+                motivo: idxMotivo !== -1 && row[idxMotivo] ? String(row[idxMotivo]).trim() : 'Em Tratativa',
+                obs: idxObs !== -1 && row[idxObs] ? String(row[idxObs]).trim() : ''
+              });
+            }
+          } else {
+            for (const row of matrix) {
+              if (!row || !row[0]) continue;
+              const s = normalizeSerial(row[0]);
+              if (!s) continue;
+              rowsToSave.push({
+                serial: s,
+                oper: defaultOp,
+                motivo: row[1] ? String(row[1]).trim() : 'Em Tratativa',
+                obs: row[2] ? String(row[2]).trim() : ''
+              });
+            }
+          }
+        }
+
+        if (rowsToSave.length === 0) {
+          throw new Error('Nenhum número de série válido encontrado no arquivo.');
+        }
+
+        let added = 0, updated = 0;
+        for (const r of rowsToSave) {
+          const existing = tratativasMap.get(r.serial);
+          const item = {
+            serial: r.serial,
+            oper: r.oper,
+            motivo: r.motivo || 'Em Tratativa',
+            obs: r.obs || '',
+            createdAt: existing ? existing.createdAt : now,
+            updatedAt: now
+          };
+          await dbPut('tratativas', item);
+          tratativasMap.set(r.serial, item);
+          if (existing) updated++; else added++;
+        }
+
+        await pushTratativasToCloud();
+        showToast(`Importação concluída: ${added} novo(s), ${updated} atualizado(s).`, 'success');
+        refreshAll();
+      } catch (err) {
+        showToast('Erro ao importar tratativas: ' + err.message, 'error');
+      } finally {
+        e.target.value = '';
+        setLoading(false);
+      }
+    }
+
+    function editTratativaItem(serial) {
+      const item = tratativasMap.get(normalizeSerial(serial));
+      if (!item) return;
+      switchTratFormMode('single');
+      document.getElementById('tratSingleSerial').value = item.serial;
+      document.getElementById('tratSingleOper').value = item.oper || 'SALVADOR';
+      document.getElementById('tratSingleMotivo').value = item.motivo || 'Em Tratativa';
+      document.getElementById('tratSingleObs').value = item.obs || '';
+      document.getElementById('tratSingleMotivo').focus();
+    }
+
+    async function deleteTratativaItem(serial) {
+      const key = normalizeSerial(serial);
+      if (!tratativasMap.has(key)) return;
+      await dbDelete('tratativas', key);
+      tratativasMap.delete(key);
+      await pushTratativasToCloud();
+      showToast(`Serial ${key} removido da lista de tratativas.`, 'info');
+      refreshAll();
+    }
+
+    function requestClearAllTratativas() {
+      if (tratativasMap.size === 0) return;
+      document.getElementById('tratClearBtn').classList.add('hidden');
+      document.getElementById('tratClearConfirm').classList.remove('hidden');
+    }
+
+    function cancelClearAllTratativas() {
+      document.getElementById('tratClearBtn').classList.remove('hidden');
+      document.getElementById('tratClearConfirm').classList.add('hidden');
+    }
+
+    async function confirmClearAllTratativas() {
+      await dbClear('tratativas');
+      tratativasMap.clear();
+      await pushTratativasToCloud();
+      cancelClearAllTratativas();
+      showToast('Lista de tratativas limpa.', 'info');
+      refreshAll();
+    }
+
+    function getEnrichedTratativas() {
+      const currNormMap = compResult ? compResult.currNormMap : new Map();
+      const movTratMap = compResult ? compResult.tratStats.movTratMap : new Map();
+
+      return Array.from(tratativasMap.values()).map(t => {
+        const currRec = currNormMap.get(t.serial) || null;
+        const movRec = movTratMap.get(t.serial) || null;
+        const cat = currRec ? getCatalogInfo(currRec.sap, currRec.modelo) : null;
+        return {
+          ...t,
+          inCurr: !!currRec,
+          moved: !!movRec,
+          currRec,
+          movRec,
+          familia: cat ? cat.familia : (movRec ? movRec.familia : '-')
+        };
+      });
+    }
+
+    function renderTratativasTable() {
+      const all = getEnrichedTratativas();
+      const inCurrCount = all.filter(x => x.inCurr).length;
+      const movedCount = all.filter(x => x.moved).length;
+      const notFoundCount = all.filter(x => !x.inCurr).length;
+
+      document.getElementById('tratKpiTotal').textContent = fmtInt(all.length);
+      document.getElementById('tratKpiInCurr').textContent = fmtInt(inCurrCount);
+      document.getElementById('tratKpiMoved').textContent = fmtInt(movedCount);
+      document.getElementById('tratKpiNotFound').textContent = fmtInt(notFoundCount);
+
+      document.getElementById('cntTratAll').textContent = fmtInt(all.length);
+      document.getElementById('cntTratInCurr').textContent = fmtInt(inCurrCount);
+      document.getElementById('cntTratMoved').textContent = fmtInt(movedCount);
+      document.getElementById('cntTratOut').textContent = fmtInt(notFoundCount);
+
+      const pillCls = (id, active, activeStyle) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = `px-3 py-1.5 rounded-full font-semibold border transition ${active ? activeStyle : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`;
+      };
+      pillCls('pillTratAll', tratStatusFilter === 'ALL', 'bg-slate-900 text-white border-slate-900');
+      pillCls('pillTratInCurr', tratStatusFilter === 'IN_CURR', 'bg-amber-600 text-white border-amber-700');
+      pillCls('pillTratMoved', tratStatusFilter === 'MOVED', 'bg-rose-600 text-white border-rose-700');
+      pillCls('pillTratOut', tratStatusFilter === 'NOT_FOUND', 'bg-slate-600 text-white border-slate-700');
+
+      const q = (document.getElementById('tratSearch').value || '').toLowerCase().trim();
+      const opFilter = document.getElementById('tratFilterOper').value;
+
+      const filtered = all.filter(t => {
+        if (tratStatusFilter === 'IN_CURR' && !t.inCurr) return false;
+        if (tratStatusFilter === 'MOVED' && !t.moved) return false;
+        if (tratStatusFilter === 'NOT_FOUND' && t.inCurr) return false;
+        if (opFilter && t.oper !== opFilter) return false;
+        if (q && !(t.serial.toLowerCase().includes(q) || t.motivo.toLowerCase().includes(q) || t.obs.toLowerCase().includes(q))) return false;
+        return true;
+      }).sort((a, b) => {
+        // Prioridade: movimentaram > na base atual > fora da base
+        if (a.moved !== b.moved) return a.moved ? -1 : 1;
+        if (a.inCurr !== b.inCurr) return a.inCurr ? -1 : 1;
+        return a.serial.localeCompare(b.serial);
+      });
+
+      document.getElementById('tratCountLabel').textContent = `${fmtInt(filtered.length)} item(ns)`;
+      const tbody = document.getElementById('tratTbody');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = all.length === 0
+          ? `<tr><td colspan="8" class="py-10 text-center text-slate-500">Nenhum serial em tratativa cadastrado ainda. Use o formulário acima ou clique em <strong>Importar Lista (.xlsx / .csv / .txt)</strong>.</td></tr>`
+          : `<tr><td colspan="8" class="py-10 text-center text-slate-400">Nenhum serial em tratativa encontrado para os filtros aplicados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">Fora da base</span>`;
+        if (t.moved) {
+          statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">⚡ MOVIMENTOU (${escapeHTML(t.movRec.subType)})</span>`;
+        } else if (t.inCurr) {
+          statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠ NA BASE ATUAL</span>`;
+        }
+
+        const estadoFam = t.currRec
+          ? `<div class="font-semibold text-slate-800">${escapeHTML(t.currRec.estado)}</div><div class="text-[11px] text-slate-500">${escapeHTML(t.familia)}</div>`
+          : (t.movRec
+            ? `<div class="font-semibold text-slate-700">${escapeHTML(t.movRec.estadoPrev)} → ${escapeHTML(t.movRec.estadoCurr)}</div><div class="text-[11px] text-slate-500">${escapeHTML(t.familia)}</div>`
+            : `<span class="text-slate-400">-</span>`);
+
+        const rowCls = t.moved ? 'bg-rose-50/50 hover:bg-rose-50 border-l-4 border-l-rose-500'
+          : t.inCurr ? 'bg-amber-50/60 hover:bg-amber-50 border-l-4 border-l-amber-500'
+          : 'hover:bg-slate-50';
+
+        return `
+          <tr class="${rowCls}">
+            <td class="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">
+              <div class="flex items-center gap-1.5">
+                <span>${escapeHTML(t.serial)}</span>
+                <button onclick="copyText('${safeJsArg(t.serial)}')" title="Copiar serial" class="text-slate-400 hover:text-indigo-600">
+                  <i data-lucide="copy" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap">${statusBadge}</td>
+            <td class="px-3 py-2 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold text-[11px]">${escapeHTML(formatOperationLabel(t.oper))}</span>
+              ${t.currRec && t.currRec.oper !== t.oper ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">Na base: ${escapeHTML(formatOperationLabel(t.currRec.oper))}</div>` : ''}
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap">${estadoFam}</td>
+            <td class="px-3 py-2 text-slate-700 font-medium whitespace-nowrap">${escapeHTML(t.motivo)}</td>
+            <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate" title="${escapeHTML(t.obs)}">${escapeHTML(t.obs || '-')}</td>
+            <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${fmtDateBR(t.createdAt)}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap space-x-2">
+              <button onclick="editTratativaItem('${safeJsArg(t.serial)}')" class="text-indigo-600 hover:underline font-medium">Editar</button>
+              <button onclick="deleteTratativaItem('${safeJsArg(t.serial)}')" class="text-rose-600 hover:underline font-medium">Remover</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function exportTratativasXLSX() {
+      const rows = getEnrichedTratativas().map(t => ({
+        'Número Série': t.serial,
+        'Operação (Tratativa)': formatOperationLabel(t.oper),
+        'Na Base Atual?': t.inCurr ? 'SIM' : 'NÃO',
+        'Movimentou no Período?': t.moved ? `SIM (${t.movRec.subType})` : 'NÃO',
+        'Operação (Base Atual)': t.currRec ? formatOperationLabel(t.currRec.oper) : '-',
+        'Estado Atual': t.currRec ? t.currRec.estado : '-',
+        'Família': t.familia,
+        'Modelo': t.currRec ? t.currRec.modelo : (t.movRec ? t.movRec.modelo : '-'),
+        'Responsável': t.currRec ? t.currRec.resp : '-',
+        'Motivo': t.motivo,
+        'Observação': t.obs,
+        'Cadastrado em': fmtDateBR(t.createdAt)
+      }));
+      if (rows.length === 0) {
+        showToast('Nenhuma tratativa cadastrada para exportar.', 'warning');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Tratativas');
+      XLSX.writeFile(wb, `Movimentacao_Serializados_Tratativas_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    // ==================== ABA 6: CADASTRO DE FAMÍLIAS (SAP) ====================
     function renderCatalogTable() {
       const uncatPanel = document.getElementById('uncatPanel');
       if (compResult && compResult.uncatSaps.size > 0) {
         uncatPanel.classList.remove('hidden');
         document.getElementById('uncatList').innerHTML = Array.from(compResult.uncatSaps.entries()).map(([sap, cnt]) => `
-          <button onclick="prefillCatalogForm('${escapeHTML(sap)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition">
+          <button onclick="prefillCatalogForm('${safeJsArg(sap)}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-xs font-semibold text-rose-800 transition">
             <span class="font-mono">${escapeHTML(sap)}</span>
             <span class="text-[10px] text-rose-500">(${cnt} un.)</span>
             <span class="underline">Cadastrar</span>
@@ -3043,7 +3884,7 @@
           <td class="px-3 py-2 font-semibold text-indigo-700 whitespace-nowrap">${escapeHTML(c.familia)}</td>
           <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHTML(c.produto)}</td>
           <td class="px-3 py-2 text-right whitespace-nowrap">
-            <button onclick="prefillCatalogForm('${escapeHTML(c.sap)}')" class="text-indigo-600 hover:underline font-medium">Editar</button>
+            <button onclick="prefillCatalogForm('${safeJsArg(c.sap)}')" class="text-indigo-600 hover:underline font-medium">Editar</button>
           </td>
         </tr>
       `).join('');
@@ -3150,12 +3991,14 @@
       });
       document.querySelectorAll('.tab-btn').forEach(b => {
         const active = b.dataset.tab === tab;
-        b.className = `tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
-          active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-        }`;
+        const isTrat = b.dataset.tab === 'tratativas';
+        const activeCls = isTrat ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-900 text-white shadow-sm';
+        const idleCls = isTrat ? 'text-amber-800 hover:bg-amber-50 hover:text-amber-950' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900';
+        b.className = `tab-btn flex-1 min-w-max inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${active ? activeCls : idleCls}`;
       });
       if (tab === 'summary' && compResult) renderSummaryCharts();
       if (tab === 'history' && snapshotsList.length > 0) renderHistoryTab();
+      if (tab === 'tratativas') renderTratativasTable();
       lucide.createIcons();
     }
 
@@ -3302,6 +4145,7 @@
     function exportMovementsXLSX() {
       const rows = getFilteredMovements().map(m => ({
         'Tipo Mov.': m.subType,
+        'Tratativa': m.tratativa ? `SIM (${m.tratativa.motivo || 'Em Tratativa'})` : 'NÃO',
         'Operação': formatOperationLabel(m.oper || '-'),
         'Número Série': m.serial,
         'Família': m.familia,
@@ -3319,10 +4163,11 @@
 
     function exportMovementsCSV() {
       const rows = getFilteredMovements();
-      const header = ['Tipo Mov.', 'Operacao', 'Numero Serie', 'Familia', 'SAP', 'Modelo', 'Estado Anterior', 'Estado Atual', 'Responsavel', 'Ultima Alteracao'];
+      const header = ['Tipo Mov.', 'Tratativa', 'Operacao', 'Numero Serie', 'Familia', 'SAP', 'Modelo', 'Estado Anterior', 'Estado Atual', 'Responsavel', 'Ultima Alteracao'];
       const lines = [header.join(';')];
       for (const m of rows) {
-        lines.push([m.subType, formatOperationLabel(m.oper || '-'), m.serial, m.familia, m.sap, m.modelo, m.estadoPrev, m.estadoCurr, m.resp, m.dataAlt].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(';'));
+        const tratLabel = m.tratativa ? `SIM (${m.tratativa.motivo || 'Em Tratativa'})` : 'NAO';
+        lines.push([m.subType, tratLabel, formatOperationLabel(m.oper || '-'), m.serial, m.familia, m.sap, m.modelo, m.estadoPrev, m.estadoCurr, m.resp, m.dataAlt].map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(';'));
       }
       const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
@@ -3334,6 +4179,7 @@
     function exportInventoryXLSX() {
       const rows = getFilteredInventory().map(r => ({
         'Operação': formatOperationLabel(r.oper || '-'),
+        'Tratativa': r.tratativa ? `SIM (${r.tratativa.motivo || 'Em Tratativa'})` : 'NÃO',
         'Número Série': r.serial,
         'Família': r.familia,
         'SAP': r.sap,
@@ -3357,13 +4203,14 @@
     async function exportBackupJSON() {
       const snapshots = await dbGetAll('snapshots_v2');
       const catalog = await dbGetAll('catalog');
-      const payload = { version: 2, exportedAt: new Date().toISOString(), snapshots, catalog };
+      const tratativas = await dbGetAll('tratativas');
+      const payload = { version: 3, exportedAt: new Date().toISOString(), snapshots, catalog, tratativas };
       const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `Movimentacao_Serializados_Backup_${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      showToast('Backup JSON exportado!', 'success');
+      showToast('Backup JSON exportado (inclui tratativas)!', 'success');
     }
 
     async function importBackupJSON(e) {
@@ -3373,7 +4220,7 @@
       try {
         const text = await file.text();
         const payload = JSON.parse(text);
-        if (!payload || (!Array.isArray(payload.snapshots) && !Array.isArray(payload.catalog))) {
+        if (!payload || (!Array.isArray(payload.snapshots) && !Array.isArray(payload.catalog) && !Array.isArray(payload.tratativas))) {
           throw new Error('Arquivo de backup inválido.');
         }
 
@@ -3390,6 +4237,26 @@
             };
             await dbPut('catalog', normalized);
             catalogMap.set(sap, normalized);
+          }
+        }
+
+        let importedTrats = 0;
+        if (Array.isArray(payload.tratativas) && payload.tratativas.length > 0) {
+          const now = new Date().toISOString();
+          for (const raw of payload.tratativas) {
+            const serial = normalizeSerial(raw.serial);
+            if (!serial) continue;
+            const item = {
+              serial,
+              oper: normalizeOperation(raw.oper || 'SALVADOR'),
+              motivo: String(raw.motivo || 'Em Tratativa').trim() || 'Em Tratativa',
+              obs: String(raw.obs || '').trim(),
+              createdAt: raw.createdAt || now,
+              updatedAt: raw.updatedAt || now
+            };
+            await dbPut('tratativas', item);
+            tratativasMap.set(serial, item);
+            importedTrats++;
           }
         }
 
@@ -3417,7 +4284,7 @@
         }
         currDate = null;
         prevDate = null;
-        showToast(`Backup restaurado com sucesso (${importedSnaps} bases).`, 'success');
+        showToast(`Backup restaurado (${importedSnaps} bases, ${importedTrats} tratativas).`, 'success');
         refreshAll();
       } catch (err) {
         showToast('Erro ao importar backup: ' + err.message, 'error');
@@ -3470,6 +4337,7 @@
       try {
         db = await openDB();
 
+        // Carrega ou inicializa catálogo SAP padrão (99 itens)
         const storedCat = await dbGetAll('catalog');
         if (storedCat.length === 0) {
           for (const [sap, modelo, familia, produto, valor] of DEFAULT_CATALOG) {
@@ -3485,6 +4353,39 @@
           }
         }
 
+        // Carrega Tratativas locais (ou pré-carrega DEFAULT_TRATATIVAS se vazio)
+        const storedTrats = await dbGetAll('tratativas');
+        tratativasMap.clear();
+        if (storedTrats.length === 0 && Array.isArray(DEFAULT_TRATATIVAS) && DEFAULT_TRATATIVAS.length > 0) {
+          const now = new Date().toISOString();
+          for (const raw of DEFAULT_TRATATIVAS) {
+            const serial = normalizeSerial(typeof raw === 'string' ? raw : raw.serial);
+            if (!serial) continue;
+            const item = {
+              serial,
+              oper: normalizeOperation((typeof raw === 'object' && raw.oper) ? raw.oper : 'SALVADOR'),
+              motivo: (typeof raw === 'object' && raw.motivo) ? String(raw.motivo).trim() : 'Em Tratativa',
+              obs: (typeof raw === 'object' && raw.obs) ? String(raw.obs).trim() : '',
+              createdAt: now,
+              updatedAt: now
+            };
+            await dbPut('tratativas', item);
+            tratativasMap.set(serial, item);
+          }
+        } else {
+          for (const t of storedTrats) {
+            const serial = normalizeSerial(t.serial);
+            if (!serial) continue;
+            tratativasMap.set(serial, { ...t, serial });
+          }
+        }
+
+        const tratMeta = await dbGet('settings', 'tratativas_meta');
+        if (tratMeta && tratMeta.updatedAt) {
+          lastTratativasUpdatedAt = tratMeta.updatedAt;
+        }
+
+        // Migração de snapshots antigos (v1 -> snapshots_v2)
         let storedV2 = await dbGetAll('snapshots_v2');
         if (storedV2.length === 0 && db.objectStoreNames.contains('snapshots')) {
           const legacySnaps = await dbGetAll('snapshots');
