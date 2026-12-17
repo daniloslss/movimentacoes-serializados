@@ -478,7 +478,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
             <div class="lg:col-span-2 relative">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-              <input id="movSearch" type="text" oninput="movPage=1; renderMovementsTable()" placeholder="Buscar Série, SAP ou Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              <input id="movSearch" type="text" oninput="movPage=1; renderMovementsTable()" placeholder="Buscar Série, MAC, SAP ou Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
             </div>
             <select id="movFilterFamilia" onchange="movPage=1; renderMovementsTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
             <select id="movFilterEstado" onchange="movPage=1; renderMovementsTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none"></select>
@@ -570,7 +570,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 flex-1">
             <div class="relative">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-              <input id="invSearch" type="text" oninput="invPage=1; renderInventoryTable()" placeholder="Buscar Série, SAP, Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none" />
+              <input id="invSearch" type="text" oninput="invPage=1; renderInventoryTable()" placeholder="Buscar Série, MAC, SAP, Modelo..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none" />
             </div>
             <select id="invFilterFamilia" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
             <select id="invFilterEstado" onchange="invPage=1; renderInventoryTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"></select>
@@ -748,6 +748,10 @@
               <button id="pillTratOut" onclick="setTratStatusFilter('NOT_FOUND')" class="px-3 py-1.5 rounded-full font-semibold border transition">Fora da Base <span id="cntTratOut" class="ml-1 opacity-80 tabular-nums">0</span></button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button id="btnOpenDiagTrat" onclick="openDiagModal(null)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-semibold bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 transition" title="Diagnosticar por que seriais apareceram como Fora da base">
+                <i data-lucide="file-search" class="w-3.5 h-3.5"></i>
+                <span>Diagnosticar</span>
+              </button>
               <select id="tratFilterOper" onchange="renderTratativasTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
                 <option value="">Operação: Todas</option>
                 <option value="SALVADOR">Salvador</option>
@@ -847,6 +851,60 @@
     </div>
   </main>
 
+  <!-- ==================== MODAL DE DIAGNÓSTICO DE TRATATIVAS ==================== -->
+  <div id="diagModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="file-search" class="w-5 h-5 text-violet-600"></i>
+          <div>
+            <h3 id="diagModalTitle" class="font-bold text-slate-900 text-base">Diagnóstico de Seriais Não Localizados</h3>
+            <p class="text-[11px] text-slate-500">Verifica formatos, outras operações/datas, colunas secundárias e seriais parecidos.</p>
+          </div>
+        </div>
+        <button onclick="closeDiagModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto text-xs">
+        <!-- Info da Base Atual -->
+        <div id="diagBaseInfo" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5"></div>
+
+        <!-- Scanner de Arquivo Atlas do PC (todas as abas e colunas) -->
+        <div class="p-3.5 rounded-xl border border-violet-200 bg-violet-50/50 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-violet-950">Escanear Planilha Atlas Original (todas as abas e colunas)</div>
+              <div class="text-[11px] text-violet-800">Descobre se o serial está em outra coluna (ex.: MAC, CAID, Smart Card) ou outra aba do arquivo, sem salvar nada.</div>
+            </div>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-semibold cursor-pointer transition shrink-0">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i> Selecionar Planilha
+              <input id="diagFileInput" type="file" accept=".xls,.xlsx,.csv" class="hidden" onchange="scanFileForMissingTrats(event)" />
+            </label>
+          </div>
+          <div id="diagScanResult" class="hidden pt-2 border-t border-violet-200/80 space-y-1.5"></div>
+        </div>
+
+        <!-- Resultado na Base Carregada -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-bold text-slate-800">Análise na Base Atual Carregada</h4>
+            <span id="diagItemsCount" class="text-[11px] text-slate-500"></span>
+          </div>
+          <div id="diagResultsList" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+        <button onclick="copyDiagReport()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Relatório de Diagnóstico
+        </button>
+        <button onclick="closeDiagModal()" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL DE UPLOAD ATLAS ==================== -->
   <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
@@ -862,7 +920,7 @@
         <div id="modalDropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition" onclick="document.getElementById('atlasFileInput').click()">
           <i data-lucide="file-up" class="w-8 h-8 text-indigo-500 mx-auto mb-2"></i>
           <p id="singleFileLabel" class="text-sm font-semibold text-slate-800">Selecione ou arraste o arquivo Atlas (.xls / .xlsx)</p>
-          <p class="text-xs text-slate-500 mt-1">Leitura nativa de tabelas HTML exportadas pelo Atlas (Windows-1252 / UTF-8)</p>
+          <p class="text-xs text-slate-500 mt-1">Leitura nativa de tabelas HTML exportadas pelo Atlas (UTF-8 / Windows-1252 / UTF-16) e multi-abas</p>
           <input type="file" id="atlasFileInput" accept=".xls,.xlsx,.csv" class="hidden" onchange="onSingleFileSelected(event)" />
         </div>
 
@@ -1089,8 +1147,6 @@
     };
     const CLOUD_WORKSPACE_ID = 'movimentacoes-serializados';
 
-    // Lista inicial opcional de seriais em tratativa (pré-carregada apenas se o banco local estiver vazio)
-    // Envie ou importe sua lista de 168 seriais de Salvador na aba "Tratativas" para salvar e sincronizar na nuvem.
     const DEFAULT_TRATATIVAS = [];
 
     // =========================================================================
@@ -1205,8 +1261,8 @@
 
     let db = null;
     let catalogMap = new Map();
-    let tratativasMap = new Map(); // normalizedSerial -> { serial, oper, motivo, obs, createdAt, updatedAt }
-    let tratativasKeyMap = new Map(); // chave canônica (sem zeros à esquerda / .0 / espaços) -> tratativa
+    let tratativasMap = new Map();
+    let tratativasKeyMap = new Map();
     let allSnapshotsMap = new Map();
     let selectedOperation = 'ALL';
 
@@ -1223,8 +1279,8 @@
     let rightChartMode = 'dist';
     let summarySort = { key: 'totalMov', dir: 'desc' };
 
-    let movTypeFilter = 'ALL'; // 'ALL' | 'IN' | 'OUT' | 'CHANGED' | 'TRAT'
-    let tratStatusFilter = 'ALL'; // 'ALL' | 'IN_CURR' | 'MOVED' | 'NOT_FOUND'
+    let movTypeFilter = 'ALL';
+    let tratStatusFilter = 'ALL';
     let movPage = 1;
     let invPage = 1;
     let compResult = null;
@@ -1233,6 +1289,10 @@
     let chartInOut = null;
     let chartStates = null;
     let chartHistoryLine = null;
+
+    // Estado do Diagnóstico
+    let diagFocusSerial = null;
+    let lastDiagReportText = '';
 
     // Estado da Sincronização em Nuvem (Firebase Firestore + Auth)
     let cloudApp = null;
@@ -1306,7 +1366,6 @@
 
     function isScientificSerial(raw) {
       const s = String(raw ?? '').trim().replace(',', '.').toUpperCase();
-      // Exige sinal '+' ou ponto decimal para não confundir seriais hexadecimais (ex.: "9E1260071591")
       let m = s.match(/^(\d+)(?:\.(\d+))?E\+(\d{1,2})$/);
       if (!m) m = s.match(/^(\d+)\.(\d+)E(\d{1,2})$/);
       if (!m) return false;
@@ -1318,12 +1377,13 @@
       const s = normalizeSerial(raw);
       if (!s) return '';
       if (isScientificSerial(s)) return s;
-      // Remove espaços, pontos, hífens, barras e underlines em seriais puramente numéricos
-      const stripped = s.replace(/[\s.\-\/_]/g, '');
-      if (/^\d+$/.test(stripped)) {
-        return stripped.replace(/^0+/, '') || '0';
+      // Remove todos os separadores (:, -, ., /, espaços, etc.) para casar MACs, seriais com máscara e números
+      const alnum = s.replace(/[^A-Z0-9]/g, '');
+      if (!alnum) return s.replace(/\s+/g, '');
+      if (/^\d+$/.test(alnum)) {
+        return alnum.replace(/^0+/, '') || '0';
       }
-      return s.replace(/\s+/g, '');
+      return alnum;
     }
 
     function numberToPlainString(num) {
@@ -1397,6 +1457,25 @@
       if (String(Math.round(targetNum)).length !== exp + 1) return false;
       const step = Math.pow(10, Math.max(0, exp - decimals));
       return Math.abs(targetNum - sciNum) <= step * 0.55;
+    }
+
+    function levenshteinBounded(a, b, maxDist = 2) {
+      if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+      const prev = new Array(b.length + 1);
+      const curr = new Array(b.length + 1);
+      for (let j = 0; j <= b.length; j++) prev[j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        curr[0] = i;
+        let rowMin = curr[0];
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+          if (curr[j] < rowMin) rowMin = curr[j];
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+      }
+      return prev[b.length];
     }
 
     function rebuildTratativasKeyMap() {
@@ -1535,10 +1614,35 @@
       return tratativasMap.get(norm) || tratativasKeyMap.get(getSerialMatchKey(norm)) || null;
     }
 
+    function getTratativaInfoForRecord(r) {
+      if (!r) return null;
+      const direct = getTratativaInfo(r.serial);
+      if (direct) return direct;
+      if (Array.isArray(r.altIds)) {
+        for (const a of r.altIds) {
+          const hit = getTratativaInfo(a);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    }
+
     function buildTratativaBadgeHTML(trat) {
       if (!trat) return '';
       const tip = `${trat.motivo || 'Em Tratativa'}${trat.obs ? ' — ' + trat.obs : ''} (${formatOperationLabel(trat.oper || 'SALVADOR')})`;
       return `<span title="${escapeHTML(tip)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">⚠ TRATATIVA</span>`;
+    }
+
+    function recordMatchesQuery(r, rawQ, keyQ) {
+      if (!rawQ) return true;
+      if (r.serial.toLowerCase().includes(rawQ) || r.sap.toLowerCase().includes(rawQ) || r.modelo.toLowerCase().includes(rawQ)) return true;
+      if (keyQ && keyQ.length >= 4 && getSerialMatchKey(r.serial).includes(keyQ)) return true;
+      if (Array.isArray(r.altIds)) {
+        for (const a of r.altIds) {
+          if (a.toLowerCase().includes(rawQ) || (keyQ && keyQ.length >= 4 && getSerialMatchKey(a).includes(keyQ))) return true;
+        }
+      }
+      return false;
     }
 
     // =========================================================================
@@ -1615,7 +1719,7 @@
       });
     }
 
-    function packSnapshot(id, date, operation, fileName, records, isSimulation = false, uploadedAt = null) {
+    function packSnapshot(id, date, operation, fileName, records, isSimulation = false, uploadedAt = null, meta = null) {
       return {
         id,
         date,
@@ -1624,32 +1728,43 @@
         count: records.length,
         isSimulation: !!isSimulation,
         uploadedAt: uploadedAt || new Date().toISOString(),
-        rows: records.map(r => [
-          r.serial || '',
-          r.sap || '',
-          r.modelo || '',
-          r.tipo || '',
-          r.estado || 'SEM ESTADO',
-          r.oper || operation,
-          r.resp || '',
-          r.dataAlt || ''
-        ])
+        meta: meta || null,
+        rows: records.map(r => {
+          const base = [
+            r.serial || '',
+            r.sap || '',
+            r.modelo || '',
+            r.tipo || '',
+            r.estado || 'SEM ESTADO',
+            r.oper || operation,
+            r.resp || '',
+            r.dataAlt || ''
+          ];
+          if (Array.isArray(r.altIds) && r.altIds.length > 0) {
+            base.push(r.altIds.join('|'));
+          }
+          return base;
+        })
       };
     }
 
     function unpackSnapshot(packed) {
       let records = [];
       if (Array.isArray(packed.rows)) {
-        records = packed.rows.map(a => ({
-          serial: normalizeSerial(a[0] || ''),
-          sap: normalizeSAP(a[1]),
-          modelo: String(a[2] || ''),
-          tipo: String(a[3] || ''),
-          estado: String(a[4] || 'SEM ESTADO').trim().toUpperCase(),
-          oper: normalizeOperation(a[5] || packed.operation || 'SALVADOR'),
-          resp: String(a[6] || ''),
-          dataAlt: String(a[7] || '')
-        }));
+        records = packed.rows.map(a => {
+          const altRaw = a[8] ? String(a[8]) : '';
+          return {
+            serial: normalizeSerial(a[0] || ''),
+            sap: normalizeSAP(a[1]),
+            modelo: String(a[2] || ''),
+            tipo: String(a[3] || ''),
+            estado: String(a[4] || 'SEM ESTADO').trim().toUpperCase(),
+            oper: normalizeOperation(a[5] || packed.operation || 'SALVADOR'),
+            resp: String(a[6] || ''),
+            dataAlt: String(a[7] || ''),
+            altIds: altRaw ? altRaw.split('|').map(x => normalizeSerial(x)).filter(Boolean) : []
+          };
+        });
       } else if (Array.isArray(packed.records)) {
         records = packed.records.map(r => ({
           serial: normalizeSerial(r.serial || ''),
@@ -1659,7 +1774,8 @@
           estado: String(r.estado || 'SEM ESTADO').trim().toUpperCase(),
           oper: normalizeOperation(r.oper || packed.operation || 'SALVADOR'),
           resp: String(r.resp || ''),
-          dataAlt: String(r.dataAlt || '')
+          dataAlt: String(r.dataAlt || ''),
+          altIds: Array.isArray(r.altIds) ? r.altIds.map(x => normalizeSerial(x)).filter(Boolean) : []
         }));
       }
 
@@ -1676,15 +1792,16 @@
         count: records.length,
         isSimulation: !!packed.isSimulation,
         uploadedAt: packed.uploadedAt || '',
+        meta: packed.meta || null,
         records
       };
     }
 
-    async function saveSnapshotForOperation(date, fileName, records, targetOp, isSimulation = false) {
+    async function saveSnapshotForOperation(date, fileName, records, targetOp, isSimulation = false, meta = null) {
       const op = normalizeOperation(targetOp);
       const taggedRecords = records.map(r => ({ ...r, oper: op }));
       const id = `${op}::${date}`;
-      const packed = packSnapshot(id, date, op, fileName, taggedRecords, isSimulation);
+      const packed = packSnapshot(id, date, op, fileName, taggedRecords, isSimulation, null, meta);
       await dbPut('snapshots_v2', packed);
       allSnapshotsMap.set(id, unpackSnapshot(packed));
 
@@ -1933,6 +2050,7 @@
           fileName: packed.fileName || 'Atlas.xls',
           count: packed.count || (packed.rows ? packed.rows.length : 0),
           chunkCount: chunks.length,
+          metaJson: packed.meta ? JSON.stringify(packed.meta) : '',
           uploadedAt: packed.uploadedAt || new Date().toISOString()
         });
 
@@ -2071,6 +2189,11 @@
         }
       }
 
+      let parsedMeta = null;
+      if (meta.metaJson) {
+        try { parsedMeta = JSON.parse(meta.metaJson); } catch (_) {}
+      }
+
       const packed = {
         id: meta.id,
         date: meta.date,
@@ -2079,6 +2202,7 @@
         count: allRows.length,
         isSimulation: false,
         uploadedAt: meta.uploadedAt || new Date().toISOString(),
+        meta: parsedMeta,
         rows: allRows
       };
 
@@ -2098,7 +2222,6 @@
       try {
         let changed = false;
 
-        // 1) Catálogo SAP
         const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
         const catSnap = await sdk.getDoc(catRef);
         if (catSnap.exists() && catSnap.data().itemsJson) {
@@ -2124,18 +2247,15 @@
           }
         }
 
-        // 2) Tratativas
         const tratRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'tratativas_data', 'main');
         const tratSnap = await sdk.getDoc(tratRef);
         if (tratSnap.exists()) {
           const tratChanged = await applyRemoteTratativas(tratSnap.data());
           if (tratChanged) changed = true;
         } else if (tratativasMap.size > 0) {
-          // Primeira vez com dados locais: envia para a nuvem
           await pushTratativasToCloud();
         }
 
-        // 3) Snapshots
         const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
         const metaSnaps = await sdk.getDocs(metaCol);
 
@@ -2376,6 +2496,8 @@
             date: s.date,
             count: s.records.length,
             opsIncluded: [s.operation],
+            fileName: s.fileName,
+            meta: s.meta || null,
             records: s.records
           };
           snapshotsCache.set(s.date, item);
@@ -2385,10 +2507,12 @@
         const byDate = new Map();
         for (const s of allSnapshotsMap.values()) {
           if (!byDate.has(s.date)) {
-            byDate.set(s.date, { date: s.date, opsSet: new Set(), records: [] });
+            byDate.set(s.date, { date: s.date, opsSet: new Set(), fileNames: [], metas: [], records: [] });
           }
           const bucket = byDate.get(s.date);
           bucket.opsSet.add(s.operation);
+          if (s.fileName) bucket.fileNames.push(`${formatOperationLabel(s.operation)}: ${s.fileName}`);
+          if (s.meta) bucket.metas.push(s.meta);
           for (const r of s.records) bucket.records.push(r);
         }
 
@@ -2400,6 +2524,8 @@
             date: dt,
             count: b.records.length,
             opsIncluded,
+            fileName: b.fileNames.join(' | '),
+            meta: b.metas.length === 1 ? b.metas[0] : (b.metas[0] || null),
             records: b.records
           };
           snapshotsCache.set(dt, item);
@@ -2409,80 +2535,140 @@
     }
 
     // =========================================================================
-    // 5. PARSER INTELIGENTE ATLAS (.XLS HTML / .XLSX / .CSV)
+    // 5. PARSER INTELIGENTE ATLAS (.XLS HTML / .XLSX / .CSV / MULTI-ABAS)
     // =========================================================================
-    async function parseAtlasFile(file) {
+    async function readFileAsSheets(file) {
       const buf = await file.arrayBuffer();
-      const headBytes = new Uint8Array(buf.slice(0, 4096));
-      const headAscii = new TextDecoder('latin1').decode(headBytes).trim().toLowerCase();
+      const u8 = new Uint8Array(buf);
+      const isUtf16LE = u8.length >= 2 && u8[0] === 0xFF && u8[1] === 0xFE;
+      const isUtf16BE = u8.length >= 2 && u8[0] === 0xFE && u8[1] === 0xFF;
+      const headBytes = u8.slice(0, 8192);
+      const headAscii = (isUtf16LE || isUtf16BE)
+        ? new TextDecoder(isUtf16LE ? 'utf-16le' : 'utf-16be').decode(headBytes).trim().toLowerCase()
+        : new TextDecoder('latin1').decode(headBytes).trim().toLowerCase();
 
-      let matrix = [];
       const looksLikeHtml = headAscii.includes('<table') || headAscii.includes('<html') || headAscii.includes('<style') || headAscii.includes('<tr');
 
       if (looksLikeHtml) {
-        let htmlText = new TextDecoder('utf-8', { fatal: false }).decode(buf);
-        if (htmlText.includes('\uFFFD')) {
-          htmlText = new TextDecoder('windows-1252').decode(buf);
+        let htmlText = '';
+        if (isUtf16LE) htmlText = new TextDecoder('utf-16le').decode(buf);
+        else if (isUtf16BE) htmlText = new TextDecoder('utf-16be').decode(buf);
+        else {
+          htmlText = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+          if (htmlText.includes('\uFFFD')) {
+            htmlText = new TextDecoder('windows-1252').decode(buf);
+          }
         }
         const doc = new DOMParser().parseFromString(htmlText, 'text/html');
-        const trs = doc.querySelectorAll('table tr');
-        for (let i = 0; i < trs.length; i++) {
-          const cells = trs[i].querySelectorAll('td, th');
-          if (!cells.length) continue;
-          const row = [];
-          for (let j = 0; j < cells.length; j++) {
-            const rawText = (cells[j].textContent || '').trim();
-            const xNumRaw = (cells[j].getAttribute('x:num') || cells[j].getAttribute('data-value') || '').trim();
-            if (xNumRaw && isScientificSerial(rawText)) {
-              const xClean = xNumRaw.replace(',', '.');
-              if (/^-?\d+(?:\.\d+)?$/.test(xClean)) {
-                row.push(xClean);
-              } else if (isScientificSerial(xClean)) {
-                const n = Number(xClean);
-                row.push(Number.isFinite(n) ? numberToPlainString(n) : rawText);
+        const allTables = Array.from(doc.querySelectorAll('table')).filter(t => !t.parentElement?.closest('table'));
+        const tablesToRead = allTables.length > 0 ? allTables : [doc];
+
+        const sheets = [];
+        tablesToRead.forEach((tbl, idx) => {
+          const trs = tbl.querySelectorAll('tr');
+          const matrix = [];
+          for (let i = 0; i < trs.length; i++) {
+            const cells = trs[i].querySelectorAll('td, th');
+            if (!cells.length) continue;
+            const row = [];
+            for (let j = 0; j < cells.length; j++) {
+              const rawText = (cells[j].textContent || '').trim();
+              const xNumRaw = (cells[j].getAttribute('x:num') || cells[j].getAttribute('data-value') || '').trim();
+              if (xNumRaw && (isScientificSerial(rawText) || /^-?\d+(?:[.,]\d+)?e[+-]?\d+$/i.test(rawText))) {
+                const xClean = xNumRaw.replace(',', '.');
+                if (/^-?\d+(?:\.\d+)?$/.test(xClean)) {
+                  row.push(xClean);
+                } else if (/^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(xClean)) {
+                  const n = Number(xClean);
+                  row.push(Number.isFinite(n) ? numberToPlainString(n) : rawText);
+                } else {
+                  row.push(rawText);
+                }
               } else {
                 row.push(rawText);
               }
-            } else {
-              row.push(rawText);
             }
+            matrix.push(row);
           }
-          matrix.push(row);
-        }
+          if (matrix.length > 0) {
+            sheets.push({ sheetName: tablesToRead.length > 1 ? `Tabela ${idx + 1}` : 'HTML', matrix });
+          }
+        });
+        return sheets;
       } else {
         const wb = XLSX.read(buf, { type: 'array', cellText: true, cellDates: false, cellNF: true });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        matrix = readWorksheetAsMatrix(ws);
+        return wb.SheetNames.map(name => ({
+          sheetName: name,
+          matrix: readWorksheetAsMatrix(wb.Sheets[name])
+        }));
+      }
+    }
+
+    async function parseAtlasFileDetailed(file) {
+      const sheets = await readFileAsSheets(file);
+      if (!sheets.length) {
+        throw new Error('Planilha vazia ou formato não reconhecido.');
       }
 
+      // Escolhe a primeira aba que contenha cabeçalho de série ou SAP
+      let chosen = sheets[0];
+      let headerIdx = 0;
+      let foundHeader = false;
+      for (const sh of sheets) {
+        if (sh.matrix.length < 2) continue;
+        for (let i = 0; i < Math.min(15, sh.matrix.length); i++) {
+          const normRow = sh.matrix[i].map(normalizeHeader);
+          if (normRow.some(h => h.includes('serie') || h.includes('serial') || h.includes('material sap'))) {
+            chosen = sh;
+            headerIdx = i;
+            foundHeader = true;
+            break;
+          }
+        }
+        if (foundHeader) break;
+      }
+
+      const matrix = chosen.matrix;
       if (matrix.length < 2) {
         throw new Error('Planilha vazia ou formato não reconhecido.');
       }
 
-      let headerIdx = 0;
-      for (let i = 0; i < Math.min(10, matrix.length); i++) {
-        const normRow = matrix[i].map(normalizeHeader);
-        if (normRow.some(h => h.includes('serie') || h.includes('material sap'))) {
-          headerIdx = i;
-          break;
+      const rawHeaders = matrix[headerIdx].map(v => String(v ?? '').trim());
+      const headers = rawHeaders.map(normalizeHeader);
+      const findColPriority = (patterns, exclude = []) => {
+        for (const p of patterns) {
+          const idx = headers.findIndex(h => h.includes(p) && !exclude.some(ex => h.includes(ex)));
+          if (idx !== -1) return idx;
         }
-      }
+        return -1;
+      };
 
-      const headers = matrix[headerIdx].map(normalizeHeader);
-      const findCol = (patterns) => headers.findIndex(h => patterns.some(p => h.includes(p)));
-
-      const idxSerial = findCol(['numero serie', 'n serie', 'serial', 'serie']);
-      const idxSap = findCol(['codigo material sap', 'material sap', 'sap']);
-      const idxModelo = findCol(['modelo']);
-      const idxTipo = findCol(['tipo']);
-      const idxEstado = findCol(['estado', 'status']);
-      const idxOper = findCol(['operacao', 'cidade', 'praca', 'base']);
-      const idxResp = findCol(['responsavel', 'responsav', 'usuario']);
-      const idxData = findCol(['data ultima alteracao', 'ultima alteracao', 'data alteracao', 'data']);
+      const idxSerial = findColPriority([
+        'numero serie', 'numero de serie', 'nro serie', 'n serie', 'no serie',
+        'num serie', 'serial number', 'serial', 'serie'
+      ], ['data', 'tipo', 'modelo']);
+      const idxSap = findColPriority(['codigo material sap', 'material sap', 'cod sap', 'sap']);
+      const idxModelo = findColPriority(['modelo']);
+      const idxTipo = findColPriority(['tipo']);
+      const idxEstado = findColPriority(['estado', 'status']);
+      const idxOper = findColPriority(['operacao', 'cidade', 'praca', 'base']);
+      const idxResp = findColPriority(['responsavel', 'responsav', 'usuario']);
+      const idxData = findColPriority(['data ultima alteracao', 'ultima alteracao', 'data alteracao', 'data']);
 
       if (idxSerial === -1) {
         throw new Error('Coluna "Número Série" não encontrada na planilha.');
       }
+
+      // Colunas secundárias de identificação (ex.: MAC, CAID, Smart Card, IMEI, ICCID, UA)
+      const reservedIdxs = new Set([idxSerial, idxSap, idxModelo, idxTipo, idxEstado, idxOper, idxResp, idxData]);
+      const altColIdxs = [];
+      headers.forEach((h, i) => {
+        if (reservedIdxs.has(i) || !h || h.includes('data')) return;
+        const isAlt = /(?:^|[\s_\-\/.])(mac|cm\s*mac|mta\s*mac|caid|ua|imei|iccid|smart\s*card|smartcard|cartao|chip)(?:$|[\s_\-\/.])/.test(h)
+          || h.includes('endereco fisico') || h.includes('end fisico')
+          || h.includes('serie') || h.includes('serial');
+        if (isAlt) altColIdxs.push(i);
+      });
 
       const records = [];
       for (let i = headerIdx + 1; i < matrix.length; i++) {
@@ -2490,6 +2676,15 @@
         if (!row || row.length === 0) continue;
         const serial = normalizeSerial(row[idxSerial]);
         if (!serial) continue;
+
+        const altIds = [];
+        const mainKey = getSerialMatchKey(serial);
+        for (const ci of altColIdxs) {
+          const val = normalizeSerial(row[ci]);
+          if (val && val !== '-' && val.length >= 4 && getSerialMatchKey(val) !== mainKey) {
+            if (!altIds.includes(val)) altIds.push(val);
+          }
+        }
 
         records.push({
           serial,
@@ -2499,14 +2694,31 @@
           estado: idxEstado !== -1 ? (String(row[idxEstado] ?? '').trim().toUpperCase() || 'SEM ESTADO') : 'SEM ESTADO',
           oper: idxOper !== -1 ? normalizeOperation(row[idxOper]) : 'SALVADOR',
           resp: idxResp !== -1 ? String(row[idxResp] ?? '').trim() : '',
-          dataAlt: idxData !== -1 ? String(row[idxData] ?? '').trim() : ''
+          dataAlt: idxData !== -1 ? String(row[idxData] ?? '').trim() : '',
+          altIds
         });
       }
 
       if (records.length === 0) {
         throw new Error('Nenhum equipamento com Número de Série válido encontrado.');
       }
-      return records;
+
+      return {
+        records,
+        meta: {
+          sheetName: chosen.sheetName,
+          sheetCount: sheets.length,
+          headers: rawHeaders.filter(Boolean),
+          serialHeader: rawHeaders[idxSerial] || 'Número Série',
+          altHeaders: altColIdxs.map(i => rawHeaders[i]).filter(Boolean),
+          rawRowsCount: matrix.length - headerIdx - 1
+        }
+      };
+    }
+
+    async function parseAtlasFile(file) {
+      const res = await parseAtlasFileDetailed(file);
+      return res.records;
     }
 
     // =========================================================================
@@ -2549,7 +2761,9 @@
 
       const currMap = new Map();
       const currNormMap = new Map();
+      const currAltMatchKeys = new Set();
       const sciRecords = [];
+
       for (const r of currSnap.records) {
         const key = getSerialMatchKey(r.serial);
         if (!key) continue;
@@ -2557,6 +2771,18 @@
         currNormMap.set(key, r);
         if (isScientificSerial(r.serial)) {
           sciRecords.push(r);
+        }
+      }
+
+      // Indexa colunas secundárias (MAC, CAID, Smart Card, etc.) apenas para localização de Tratativas
+      for (const r of currSnap.records) {
+        if (!Array.isArray(r.altIds) || r.altIds.length === 0) continue;
+        for (const a of r.altIds) {
+          const ak = getSerialMatchKey(a);
+          if (ak && !currNormMap.has(ak)) {
+            currNormMap.set(ak, r);
+            currAltMatchKeys.add(ak);
+          }
         }
       }
 
@@ -2626,7 +2852,7 @@
               transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
             }
 
-            const trat = getTratativaInfo(serial);
+            const trat = getTratativaInfoForRecord(rB);
             movements.push({
               movType: 'IN',
               subType,
@@ -2640,6 +2866,7 @@
               estadoCurr: rB.estado,
               resp: rB.resp,
               dataAlt: rB.dataAlt,
+              altIds: rB.altIds || [],
               tratativa: trat
             });
           } else if (inB && inA && (rA.estado !== rB.estado || (selectedOperation === 'ALL' && rA.oper !== rB.oper))) {
@@ -2653,7 +2880,7 @@
             }
 
             const movedOp = selectedOperation === 'ALL' && rA.oper !== rB.oper;
-            const trat = getTratativaInfo(serial);
+            const trat = getTratativaInfoForRecord(rB);
             movements.push({
               movType: 'CHANGED',
               subType: movedOp && rA.estado === rB.estado ? `Transf. (${rA.oper} → ${rB.oper})` : 'Mudou de Estado',
@@ -2667,6 +2894,7 @@
               estadoCurr: rB.estado,
               resp: rB.resp,
               dataAlt: rB.dataAlt,
+              altIds: rB.altIds || [],
               tratativa: trat
             });
           }
@@ -2699,7 +2927,7 @@
               transitions.set(tKey, (transitions.get(tKey) || 0) + 1);
             }
 
-            const trat = getTratativaInfo(serial);
+            const trat = getTratativaInfoForRecord(rA);
             movements.push({
               movType: 'OUT',
               subType,
@@ -2713,28 +2941,27 @@
               estadoCurr: rB ? rB.estado : '-',
               resp: (rB ? rB.resp : rA.resp),
               dataAlt: (rB ? rB.dataAlt : rA.dataAlt),
+              altIds: rA.altIds || [],
               tratativa: trat
             });
           }
         }
       }
 
-      // Cruzamento de Tratativas com Base Atual (completa) e Movimentações
       const movTratMap = new Map();
       for (const m of movements) {
         if (m.tratativa) {
-          movTratMap.set(getSerialMatchKey(m.serial), m);
+          movTratMap.set(getSerialMatchKey(m.tratativa.serial), m);
         }
       }
 
       const missingTratKeys = new Set();
       let tratInCurrCount = 0;
-      for (const [key, item] of tratativasKeyMap.entries()) {
+      for (const [key] of tratativasKeyMap.entries()) {
         if (currNormMap.has(key)) tratInCurrCount++;
         else missingTratKeys.add(key);
       }
 
-      // Diagnóstico rápido: procura tratativas não localizadas em outras operações ou datas salvas
       const tratOtherMap = new Map();
       if (missingTratKeys.size > 0 && allSnapshotsMap.size > 0) {
         const sortedSnaps = Array.from(allSnapshotsMap.values()).sort((a, b) => b.date.localeCompare(a.date));
@@ -2745,16 +2972,22 @@
             ? 3
             : (s.operation === selectedOperation ? 2 : 1);
           for (const r of s.records) {
-            const k = getSerialMatchKey(r.serial);
-            if (!missingTratKeys.has(k)) continue;
-            const prevMatch = tratOtherMap.get(k);
-            if (!prevMatch || priority > prevMatch.priority || (priority === prevMatch.priority && s.date > prevMatch.date)) {
-              tratOtherMap.set(k, {
-                priority,
-                date: s.date,
-                operation: s.operation,
-                estado: r.estado
-              });
+            const keys = [getSerialMatchKey(r.serial)];
+            if (Array.isArray(r.altIds)) {
+              for (const a of r.altIds) keys.push(getSerialMatchKey(a));
+            }
+            for (const k of keys) {
+              if (!missingTratKeys.has(k)) continue;
+              const prevMatch = tratOtherMap.get(k);
+              if (!prevMatch || priority > prevMatch.priority || (priority === prevMatch.priority && s.date > prevMatch.date)) {
+                tratOtherMap.set(k, {
+                  priority,
+                  date: s.date,
+                  operation: s.operation,
+                  estado: r.estado,
+                  serial: r.serial
+                });
+              }
             }
           }
         }
@@ -2769,6 +3002,9 @@
 
       return {
         hasPrev: !!prevSnap,
+        currSnapMeta: currSnap.meta || null,
+        currSnapFileName: currSnap.fileName || '',
+        currSnapTotalRecords: currSnap.records.length,
         kpis: {
           totalPrev,
           totalCurr,
@@ -2789,6 +3025,7 @@
         transitions,
         uncatSaps,
         currNormMap,
+        currAltMatchKeys,
         sciRecords,
         tratStats: {
           inCurrCount: tratInCurrCount,
@@ -3365,6 +3602,7 @@
     function getFilteredMovements() {
       if (!compResult) return [];
       const q = (document.getElementById('movSearch').value || '').toLowerCase().trim();
+      const keyQ = getSerialMatchKey(q);
       const fam = document.getElementById('movFilterFamilia').value;
       const est = document.getElementById('movFilterEstado').value;
       const tipo = document.getElementById('movFilterTipo').value;
@@ -3377,7 +3615,7 @@
         if (est && m.estadoCurr !== est && m.estadoPrev !== est) return false;
         if (tipo && m.tipo !== tipo) return false;
         if (resp && m.resp !== resp) return false;
-        if (q && !(m.serial.toLowerCase().includes(q) || m.sap.toLowerCase().includes(q) || m.modelo.toLowerCase().includes(q))) return false;
+        if (!recordMatchesQuery(m, q, keyQ)) return false;
         return true;
       });
     }
@@ -3584,6 +3822,7 @@
       const snap = snapshotsCache.get(currDate);
       if (!snap) return [];
       const q = (document.getElementById('invSearch').value || '').toLowerCase().trim();
+      const keyQ = getSerialMatchKey(q);
       const fam = document.getElementById('invFilterFamilia').value;
       const est = document.getElementById('invFilterEstado').value;
       const tipo = document.getElementById('invFilterTipo').value;
@@ -3592,7 +3831,7 @@
 
       const out = [];
       for (const r of snap.records) {
-        const trat = getTratativaInfo(r.serial);
+        const trat = getTratativaInfoForRecord(r);
         if (onlyTrat && !trat) continue;
         if (!onlyTrat && !isInScope(r.estado)) continue;
         const cat = getCatalogInfo(r.sap, r.modelo);
@@ -3600,7 +3839,7 @@
         if (est && r.estado !== est) continue;
         if (tipo && r.tipo !== tipo) continue;
         if (resp && r.resp !== resp) continue;
-        if (q && !(r.serial.toLowerCase().includes(q) || r.sap.toLowerCase().includes(q) || r.modelo.toLowerCase().includes(q))) continue;
+        if (!recordMatchesQuery(r, q, keyQ)) continue;
         out.push({ ...r, familia: cat.familia, valor: cat.valor, tratativa: trat });
       }
       return out;
@@ -3907,8 +4146,28 @@
       refreshAll();
     }
 
+    function findSimilarMatchFast(key, currEntries) {
+      if (!key || key.length < 7 || currEntries.length === 0) return null;
+      const tail8 = key.length >= 8 ? key.slice(-8) : '';
+      const head8 = key.length >= 8 ? key.slice(0, 8) : '';
+      for (const e of currEntries) {
+        if (e.key.length < 7) continue;
+        if (Math.abs(e.key.length - key.length) <= 4 && (e.key.includes(key) || key.includes(e.key))) {
+          return { rec: e.rec, reason: 'parcial' };
+        }
+        if (tail8 && e.key.length >= 10 && e.key.endsWith(tail8)) {
+          return { rec: e.rec, reason: 'mesmo final' };
+        }
+        if (head8 && e.key.length >= 10 && e.key.startsWith(head8)) {
+          return { rec: e.rec, reason: 'mesmo início' };
+        }
+      }
+      return null;
+    }
+
     function getEnrichedTratativas() {
       const currNormMap = compResult ? compResult.currNormMap : new Map();
+      const currAltMatchKeys = compResult ? (compResult.currAltMatchKeys || new Set()) : new Set();
       const movTratMap = compResult ? compResult.tratStats.movTratMap : new Map();
       const tratOtherMap = compResult ? (compResult.tratStats.tratOtherMap || new Map()) : new Map();
       const sciRecords = compResult ? (compResult.sciRecords || []) : [];
@@ -3920,28 +4179,29 @@
       return Array.from(tratativasMap.values()).map(t => {
         const key = getSerialMatchKey(t.serial);
         const currRec = currNormMap.get(key) || null;
+        const matchedByAlt = !!(currRec && currAltMatchKeys.has(key));
         const movRec = movTratMap.get(key) || null;
         const otherLoc = !currRec ? (tratOtherMap.get(key) || null) : null;
         const sciMatch = (!currRec && sciRecords.length > 0)
           ? (sciRecords.find(r => matchesScientificNotation(t.serial, r.serial)) || null)
           : null;
-        const similarMatch = (!currRec && !sciMatch && currEntries.length > 0 && key.length >= 8)
-          ? (currEntries.find(e =>
-              e.key.length >= 8 &&
-              Math.abs(e.key.length - key.length) <= 4 &&
-              (e.key.includes(key) || key.includes(e.key))
-            )?.rec || null)
+        const simHit = (!currRec && !sciMatch && currEntries.length > 0)
+          ? findSimilarMatchFast(key, currEntries)
           : null;
+        const similarMatch = simHit ? simHit.rec : null;
+        const similarReason = simHit ? simHit.reason : '';
         const cat = currRec ? getCatalogInfo(currRec.sap, currRec.modelo) : null;
         return {
           ...t,
           inCurr: !!currRec,
+          matchedByAlt,
           moved: !!movRec,
           currRec,
           movRec,
           otherLoc,
           sciMatch,
           similarMatch,
+          similarReason,
           familia: cat ? cat.familia : (movRec ? movRec.familia : (similarMatch ? getCatalogInfo(similarMatch.sap, similarMatch.modelo).familia : '-'))
         };
       });
@@ -3981,6 +4241,12 @@
       document.getElementById('cntTratMoved').textContent = fmtInt(movedCount);
       document.getElementById('cntTratOut').textContent = fmtInt(notFoundCount);
 
+      const diagBtn = document.getElementById('btnOpenDiagTrat');
+      if (diagBtn) {
+        diagBtn.classList.toggle('hidden', notFoundCount === 0);
+        diagBtn.innerHTML = `<i data-lucide="file-search" class="w-3.5 h-3.5"></i><span>Diagnosticar (${fmtInt(notFoundCount)})</span>`;
+      }
+
       const pillCls = (id, active, activeStyle) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -3992,6 +4258,7 @@
       pillCls('pillTratOut', tratStatusFilter === 'NOT_FOUND', 'bg-slate-600 text-white border-slate-700');
 
       const q = (document.getElementById('tratSearch').value || '').toLowerCase().trim();
+      const keyQ = getSerialMatchKey(q);
       const opFilter = document.getElementById('tratFilterOper').value;
 
       const filtered = all.filter(t => {
@@ -3999,10 +4266,15 @@
         if (tratStatusFilter === 'MOVED' && !t.moved) return false;
         if (tratStatusFilter === 'NOT_FOUND' && t.inCurr) return false;
         if (opFilter && t.oper !== opFilter) return false;
-        if (q && !(t.serial.toLowerCase().includes(q) || t.motivo.toLowerCase().includes(q) || t.obs.toLowerCase().includes(q))) return false;
+        if (q) {
+          const hit = t.serial.toLowerCase().includes(q)
+            || (keyQ && keyQ.length >= 4 && getSerialMatchKey(t.serial).includes(keyQ))
+            || t.motivo.toLowerCase().includes(q)
+            || t.obs.toLowerCase().includes(q);
+          if (!hit) return false;
+        }
         return true;
       }).sort((a, b) => {
-        // Prioridade: movimentaram > na base atual > notação científica > similar > outra op. > fora da base
         if (a.moved !== b.moved) return a.moved ? -1 : 1;
         if (a.inCurr !== b.inCurr) return a.inCurr ? -1 : 1;
         if (!!a.sciMatch !== !!b.sciMatch) return a.sciMatch ? -1 : 1;
@@ -4026,11 +4298,12 @@
         if (t.moved) {
           statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">⚡ MOVIMENTOU (${escapeHTML(t.movRec.subType)})</span>`;
         } else if (t.inCurr) {
-          statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠ NA BASE ATUAL</span>`;
+          const via = t.matchedByAlt ? ` (via ID/MAC)` : '';
+          statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠ NA BASE ATUAL${via}</span>`;
         } else if (t.sciMatch) {
           statusBadge = `<span title="Encontrado na base como '${escapeHTML(t.sciMatch.serial)}'. Reenvie a planilha Atlas." class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠ NOTAÇÃO CIENTÍFICA (${escapeHTML(t.sciMatch.serial)})</span>`;
         } else if (t.similarMatch) {
-          statusBadge = `<span title="Encontrado com formato diferente na Base Atual (estado: ${escapeHTML(t.similarMatch.estado)})" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-900 border border-violet-300">≈ NA BASE COMO: ${escapeHTML(t.similarMatch.serial)}</span>`;
+          statusBadge = `<span title="Serial parecido na Base Atual (${escapeHTML(t.similarReason)} — estado: ${escapeHTML(t.similarMatch.estado)})" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-900 border border-violet-300">≈ PARECIDO: ${escapeHTML(t.similarMatch.serial)}</span>`;
         } else if (t.otherLoc) {
           const sameOp = t.otherLoc.operation === selectedOperation;
           const locLabel = sameOp
@@ -4046,7 +4319,7 @@
           : (t.currRec && t.currRec.modelo ? t.currRec.modelo : (t.currRec && t.currRec.sap ? `SAP ${t.currRec.sap}` : t.familia));
 
         const estadoFam = t.currRec
-          ? `<div class="font-semibold text-slate-800">${escapeHTML(t.currRec.estado)}</div><div class="text-[11px] text-slate-500 max-w-[200px] truncate" title="${escapeHTML(famDisplay)}">${escapeHTML(famDisplay)}</div>`
+          ? `<div class="font-semibold text-slate-800">${escapeHTML(t.currRec.estado)}</div><div class="text-[11px] text-slate-500 max-w-[200px] truncate" title="${escapeHTML(famDisplay)}">${escapeHTML(famDisplay)}</div>${t.matchedByAlt ? `<div class="text-[10px] font-mono text-amber-800">Série principal: ${escapeHTML(t.currRec.serial)}</div>` : ''}`
           : (t.movRec
             ? `<div class="font-semibold text-slate-700">${escapeHTML(t.movRec.estadoPrev)} → ${escapeHTML(t.movRec.estadoCurr)}</div><div class="text-[11px] text-slate-500">${escapeHTML(famDisplay)}</div>`
             : (t.similarMatch
@@ -4060,6 +4333,10 @@
           : t.sciMatch ? 'bg-orange-50/50 hover:bg-orange-50 border-l-4 border-l-orange-400'
           : t.similarMatch ? 'bg-violet-50/50 hover:bg-violet-50 border-l-4 border-l-violet-400'
           : 'hover:bg-slate-50';
+
+        const diagIconBtn = !t.inCurr
+          ? `<button onclick="openDiagModal('${safeJsArg(t.serial)}')" title="Diagnosticar este serial" class="text-violet-600 hover:underline font-medium">Diagnosticar</button>`
+          : '';
 
         return `
           <tr class="${rowCls}">
@@ -4081,6 +4358,7 @@
             <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate" title="${escapeHTML(t.obs)}">${escapeHTML(t.obs || '-')}</td>
             <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${fmtDateBR(t.createdAt)}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap space-x-2">
+              ${diagIconBtn}
               <button onclick="editTratativaItem('${safeJsArg(t.serial)}')" class="text-indigo-600 hover:underline font-medium">Editar</button>
               <button onclick="deleteTratativaItem('${safeJsArg(t.serial)}')" class="text-rose-600 hover:underline font-medium">Remover</button>
             </td>
@@ -4090,11 +4368,263 @@
       lucide.createIcons();
     }
 
+    // ==================== DIAGNÓSTICO DE SERIAIS ====================
+    function getDeepCandidatesForSerial(serial, currSnap) {
+      if (!currSnap || !currSnap.records.length) return [];
+      const key = getSerialMatchKey(serial);
+      if (!key) return [];
+      const tail6 = key.length >= 6 ? key.slice(-6) : '';
+      const head6 = key.length >= 6 ? key.slice(0, 6) : '';
+      const candidates = [];
+
+      for (const r of currSnap.records) {
+        const rk = getSerialMatchKey(r.serial);
+        if (!rk) continue;
+        let score = 0;
+        let reason = '';
+
+        if (isScientificSerial(r.serial) && matchesScientificNotation(serial, r.serial)) {
+          score = 100;
+          reason = 'notação científica';
+        } else if (rk.includes(key) || key.includes(rk)) {
+          score = 90;
+          reason = 'substring exata';
+        } else if (key.length >= 8 && rk.length >= 8) {
+          const dist = levenshteinBounded(key, rk, 2);
+          if (dist <= 2) {
+            score = 85 - dist * 5;
+            reason = `${dist} caractere(s) diferente(s)`;
+          } else if (tail6 && rk.endsWith(tail6)) {
+            score = 65;
+            reason = 'mesmos 6 dígitos finais';
+          } else if (head6 && rk.startsWith(head6)) {
+            score = 55;
+            reason = 'mesmos 6 dígitos iniciais';
+          }
+        }
+
+        if (score > 0) {
+          candidates.push({ serial: r.serial, estado: r.estado, sap: r.sap, modelo: r.modelo, score, reason });
+        }
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates.slice(0, 5);
+    }
+
+    function openDiagModal(focusSerial = null) {
+      diagFocusSerial = focusSerial ? normalizeSerial(focusSerial) : null;
+      const modal = document.getElementById('diagModal');
+      if (!modal) return;
+
+      document.getElementById('diagScanResult').classList.add('hidden');
+      document.getElementById('diagScanResult').innerHTML = '';
+      document.getElementById('diagFileInput').value = '';
+
+      const currSnap = snapshotsCache.get(currDate);
+      const baseInfoEl = document.getElementById('diagBaseInfo');
+      const reportLines = [];
+
+      if (!currSnap) {
+        baseInfoEl.innerHTML = `<div class="text-slate-600">Nenhuma Base Atual carregada para a operação selecionada.</div>`;
+        reportLines.push('Base Atual: nenhuma carregada.');
+      } else {
+        const numeric10 = currSnap.records.filter(r => /^\d{10,}$/.test(getSerialMatchKey(r.serial))).length;
+        const hex12 = currSnap.records.filter(r => /^[0-9A-F]{12}$/.test(getSerialMatchKey(r.serial)) && !/^\d+$/.test(getSerialMatchKey(r.serial))).length;
+        const sciCnt = compResult?.sciRecords?.length || 0;
+        const meta = currSnap.meta;
+        const headersText = meta && Array.isArray(meta.headers) && meta.headers.length
+          ? meta.headers.join(', ')
+          : 'Reenvie a planilha uma vez para registrar os cabeçalhos originais';
+        const serialColText = meta && meta.serialHeader ? meta.serialHeader : 'Número Série (padrão)';
+        const altColText = meta && Array.isArray(meta.altHeaders) && meta.altHeaders.length
+          ? meta.altHeaders.join(', ')
+          : 'Nenhuma coluna secundária detectada';
+
+        baseInfoEl.innerHTML = `
+          <div class="font-bold text-slate-900">Base Atual em análise: ${escapeHTML(formatOperationLabel(selectedOperation))} • ${fmtDateBR(currDate)}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+            <div class="bg-white rounded-lg border border-slate-200 p-2"><span class="text-slate-500 block">Registros lidos</span><strong class="text-slate-900 text-sm tabular-nums">${fmtInt(currSnap.records.length)}</strong></div>
+            <div class="bg-white rounded-lg border border-slate-200 p-2"><span class="text-slate-500 block">Numéricos (10+ díg.)</span><strong class="text-slate-900 text-sm tabular-nums">${fmtInt(numeric10)}</strong></div>
+            <div class="bg-white rounded-lg border border-slate-200 p-2"><span class="text-slate-500 block">Hex/MAC (12 carac.)</span><strong class="text-slate-900 text-sm tabular-nums">${fmtInt(hex12)}</strong></div>
+            <div class="bg-white rounded-lg border border-slate-200 p-2"><span class="text-slate-500 block">Notação científica</span><strong class="${sciCnt > 0 ? 'text-orange-600' : 'text-emerald-600'} text-sm tabular-nums">${fmtInt(sciCnt)}</strong></div>
+          </div>
+          <div class="text-[11px] text-slate-600 pt-1 space-y-0.5">
+            <div><strong>Arquivo:</strong> ${escapeHTML(currSnap.fileName || '-')}</div>
+            <div><strong>Coluna lida como Série:</strong> <span class="font-mono">${escapeHTML(serialColText)}</span> ${meta && meta.sheetName ? `(Aba: ${escapeHTML(meta.sheetName)})` : ''}</div>
+            <div><strong>Colunas secundárias (MAC/ID):</strong> ${escapeHTML(altColText)}</div>
+            <div class="truncate" title="${escapeHTML(headersText)}"><strong>Cabeçalhos:</strong> ${escapeHTML(headersText)}</div>
+          </div>
+        `;
+
+        reportLines.push(`DIAGNÓSTICO TRATATIVAS - ${formatOperationLabel(selectedOperation)} (${fmtDateBR(currDate)})`);
+        reportLines.push(`Arquivo: ${currSnap.fileName || '-'} | Total: ${currSnap.records.length} | Num10+: ${numeric10} | Hex12: ${hex12} | Sci: ${sciCnt}`);
+        reportLines.push(`Coluna Série: ${serialColText} | Secundárias: ${altColText}`);
+      }
+
+      const allEnriched = getEnrichedTratativas();
+      const targets = diagFocusSerial
+        ? allEnriched.filter(t => t.serial === diagFocusSerial)
+        : allEnriched.filter(t => !t.inCurr);
+
+      document.getElementById('diagModalTitle').textContent = diagFocusSerial
+        ? `Diagnóstico do Serial ${diagFocusSerial}`
+        : `Diagnóstico de ${fmtInt(targets.length)} Serial(is) Não Localizado(s)`;
+      document.getElementById('diagItemsCount').textContent = `${fmtInt(targets.length)} item(ns)`;
+
+      const listEl = document.getElementById('diagResultsList');
+      if (targets.length === 0) {
+        listEl.innerHTML = `<div class="p-4 text-center text-emerald-700 bg-emerald-50 rounded-xl border border-emerald-200 font-semibold">Todos os seriais em tratativa foram encontrados na Base Atual!</div>`;
+        reportLines.push('Todos encontrados!');
+      } else {
+        const htmlItems = targets.map(t => {
+          const candidates = getDeepCandidatesForSerial(t.serial, currSnap);
+          const otherText = t.otherLoc
+            ? `Encontrado em ${formatOperationLabel(t.otherLoc.operation)} (${fmtDateBR(t.otherLoc.date)}) — Estado: ${t.otherLoc.estado}`
+            : 'Não encontrado em nenhuma outra data ou operação salva.';
+
+          if (reportLines.length < 40) {
+            const topCand = candidates.length > 0 ? ` | Parecidos: ${candidates.slice(0, 2).map(c => `${c.serial}(${c.reason})`).join(', ')}` : ' | Sem parecidos';
+            reportLines.push(`- ${t.serial} [len=${t.serial.length}]: ${t.otherLoc ? otherText : 'ausente outras bases'}${topCand}`);
+          }
+
+          const candHTML = candidates.length === 0
+            ? `<div class="text-[11px] text-slate-500">Nenhum serial parecido encontrado na coluna principal da Base Atual. Clique em <strong>Selecionar Planilha</strong> acima para procurar em todas as abas e colunas do arquivo original.</div>`
+            : `<div class="space-y-1 pt-1">
+                <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Mais parecidos na Base Atual:</div>
+                ${candidates.map(c => `
+                  <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
+                    <div>
+                      <span class="font-mono font-bold text-slate-900">${escapeHTML(c.serial)}</span>
+                      <span class="ml-1.5 px-1.5 py-0.2 rounded bg-violet-100 text-violet-800 font-semibold">${escapeHTML(c.reason)}</span>
+                    </div>
+                    <div class="text-slate-500">${escapeHTML(c.estado)} ${c.modelo ? '• ' + escapeHTML(c.modelo.slice(0, 28)) : ''}</div>
+                  </div>
+                `).join('')}
+              </div>`;
+
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-white space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-slate-900">${escapeHTML(t.serial)}</span>
+                  <span class="text-[10px] text-slate-400">(${t.serial.length} caracteres)</span>
+                </div>
+                <span class="text-[11px] font-medium ${t.otherLoc ? 'text-sky-700' : 'text-slate-500'}">${escapeHTML(otherText)}</span>
+              </div>
+              ${candHTML}
+            </div>
+          `;
+        });
+        listEl.innerHTML = htmlItems.join('');
+      }
+
+      lastDiagReportText = reportLines.join('\n');
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDiagModal() {
+      const modal = document.getElementById('diagModal');
+      if (modal) modal.classList.add('hidden');
+      diagFocusSerial = null;
+    }
+
+    function copyDiagReport() {
+      if (!lastDiagReportText) return;
+      copyText(lastDiagReportText, 'Relatório de diagnóstico copiado! Pode colar aqui no chat se precisar.');
+    }
+
+    async function scanFileForMissingTrats(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const resultEl = document.getElementById('diagScanResult');
+      resultEl.classList.remove('hidden');
+      resultEl.innerHTML = `<div class="text-violet-900 font-medium">Escaneando todas as abas e colunas de <strong>${escapeHTML(file.name)}</strong>...</div>`;
+
+      try {
+        const sheets = await readFileAsSheets(file);
+        const allEnriched = getEnrichedTratativas();
+        const targets = diagFocusSerial
+          ? allEnriched.filter(t => t.serial === diagFocusSerial)
+          : allEnriched.filter(t => !t.inCurr);
+        const targetKeys = new Map();
+        for (const t of targets) {
+          targetKeys.set(getSerialMatchKey(t.serial), t.serial);
+        }
+
+        const hits = [];
+        const hitSerials = new Set();
+        let totalRowsScanned = 0;
+
+        for (const sh of sheets) {
+          const mat = sh.matrix;
+          if (!mat.length) continue;
+          const headers = mat[0] || [];
+          totalRowsScanned += mat.length;
+
+          for (let r = 0; r < mat.length; r++) {
+            const row = mat[r];
+            for (let c = 0; c < row.length; c++) {
+              const cellRaw = String(row[c] ?? '').trim();
+              if (!cellRaw || cellRaw.length < 4) continue;
+              const ck = getSerialMatchKey(cellRaw);
+              if (targetKeys.has(ck)) {
+                const origSerial = targetKeys.get(ck);
+                const colName = headers[c] ? String(headers[c]).trim() : `Coluna ${c + 1}`;
+                hits.push({
+                  serial: origSerial,
+                  sheetName: sh.sheetName,
+                  rowNum: r + 1,
+                  colName,
+                  cellValue: cellRaw
+                });
+                hitSerials.add(origSerial);
+              }
+            }
+          }
+        }
+
+        const reportExtra = [`SCAN ARQUIVO "${file.name}" (${sheets.length} aba(s), ${totalRowsScanned} linhas): ${hitSerials.size}/${targets.length} encontrado(s)`];
+        if (hits.length === 0) {
+          resultEl.innerHTML = `<div class="p-2.5 rounded-lg bg-white border border-violet-200 text-slate-700">
+            Nenhum dos <strong>${fmtInt(targets.length)}</strong> serial(is) foi encontrado em nenhuma aba ou coluna de <strong>${escapeHTML(file.name)}</strong> (${sheets.length} aba(s), ${fmtInt(totalRowsScanned)} linhas verificadas).
+          </div>`;
+        } else {
+          const uniqueSample = hits.slice(0, 40);
+          for (const h of uniqueSample.slice(0, 15)) {
+            reportExtra.push(`  * ${h.serial} -> Aba "${h.sheetName}", Linha ${h.rowNum}, Coluna "${h.colName}", Valor="${h.cellValue}"`);
+          }
+          resultEl.innerHTML = `
+            <div class="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+              Encontrado(s) ${fmtInt(hitSerials.size)} de ${fmtInt(targets.length)} serial(is) dentro do arquivo! Veja exatamente em qual coluna estavam:
+            </div>
+            <div class="max-h-40 overflow-y-auto space-y-1">
+              ${uniqueSample.map(h => `
+                <div class="bg-white border border-violet-200 rounded-lg px-2.5 py-1 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-mono font-bold text-slate-900">${escapeHTML(h.serial)}</span>
+                  <span class="text-slate-600">Aba <strong>${escapeHTML(h.sheetName)}</strong> • Linha <strong>${h.rowNum}</strong> • Coluna <strong class="text-violet-800">${escapeHTML(h.colName)}</strong> (<span class="font-mono">${escapeHTML(h.cellValue)}</span>)</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="text-[11px] text-violet-900">
+              Se apareceram em uma coluna de ID/MAC/Smart Card, <strong>reenvie essa planilha em "Novo Upload Atlas"</strong> para que o sistema passe a vinculá-los automaticamente!
+            </div>
+          `;
+        }
+        lastDiagReportText = `${lastDiagReportText}\n\n${reportExtra.join('\n')}`;
+      } catch (err) {
+        resultEl.innerHTML = `<div class="text-rose-700">Erro ao escanear arquivo: ${escapeHTML(err.message)}</div>`;
+      } finally {
+        e.target.value = '';
+      }
+    }
+
     function exportTratativasXLSX() {
       const rows = getEnrichedTratativas().map(t => ({
         'Número Série': t.serial,
         'Operação (Tratativa)': formatOperationLabel(t.oper),
-        'Na Base Atual?': t.inCurr ? 'SIM' : 'NÃO',
+        'Na Base Atual?': t.inCurr ? (t.matchedByAlt ? 'SIM (via ID/MAC)' : 'SIM') : 'NÃO',
         'Movimentou no Período?': t.moved ? `SIM (${t.movRec.subType})` : 'NÃO',
         'Operação (Base Atual)': t.currRec ? formatOperationLabel(t.currRec.oper) : '-',
         'Estado Atual': t.currRec ? t.currRec.estado : '-',
@@ -4312,8 +4842,8 @@
       const refDate = document.getElementById('singleRefDate').value || new Date().toISOString().slice(0, 10);
       setLoading(true, 'Lendo planilha Atlas...', pendingSingleFile.name);
       try {
-        const records = await parseAtlasFile(pendingSingleFile);
-        const saved = await saveSnapshotForOperation(refDate, pendingSingleFile.name, records, targetOp, false);
+        const { records, meta } = await parseAtlasFileDetailed(pendingSingleFile);
+        const saved = await saveSnapshotForOperation(refDate, pendingSingleFile.name, records, targetOp, false, meta);
 
         selectedOperation = saved.op;
         rebuildActiveSnapshots();
@@ -4358,9 +4888,9 @@
       const dCurr = document.getElementById('compareDateCurr').value || '2026-12-16';
       setLoading(true, 'Comparando 2 bases Atlas...', 'Processando registros...');
       try {
-        const [recPrev, recCurr] = await Promise.all([parseAtlasFile(fPrev), parseAtlasFile(fCurr)]);
-        const savedPrev = await saveSnapshotForOperation(dPrev, fPrev.name, recPrev, targetOp, false);
-        await saveSnapshotForOperation(dCurr, fCurr.name, recCurr, targetOp, false);
+        const [resPrev, resCurr] = await Promise.all([parseAtlasFileDetailed(fPrev), parseAtlasFileDetailed(fCurr)]);
+        const savedPrev = await saveSnapshotForOperation(dPrev, fPrev.name, resPrev.records, targetOp, false, resPrev.meta);
+        await saveSnapshotForOperation(dCurr, fCurr.name, resCurr.records, targetOp, false, resCurr.meta);
 
         selectedOperation = savedPrev.op;
         prevDate = dPrev;
@@ -4531,7 +5061,9 @@
               unpacked.operation,
               unpacked.fileName,
               unpacked.records,
-              false
+              false,
+              unpacked.uploadedAt || null,
+              unpacked.meta || null
             );
             await dbPut('snapshots_v2', packed);
             allSnapshotsMap.set(unpacked.id, unpackSnapshot(packed));
@@ -4597,7 +5129,6 @@
       try {
         db = await openDB();
 
-        // Carrega ou inicializa catálogo SAP padrão (99 itens)
         const storedCat = await dbGetAll('catalog');
         if (storedCat.length === 0) {
           for (const [sap, modelo, familia, produto, valor] of DEFAULT_CATALOG) {
@@ -4613,7 +5144,6 @@
           }
         }
 
-        // Carrega Tratativas locais (ou pré-carrega DEFAULT_TRATATIVAS se vazio)
         const storedTrats = await dbGetAll('tratativas');
         tratativasMap.clear();
         if (storedTrats.length === 0 && Array.isArray(DEFAULT_TRATATIVAS) && DEFAULT_TRATATIVAS.length > 0) {
@@ -4646,7 +5176,6 @@
           lastTratativasUpdatedAt = tratMeta.updatedAt;
         }
 
-        // Migração de snapshots antigos (v1 -> snapshots_v2)
         let storedV2 = await dbGetAll('snapshots_v2');
         if (storedV2.length === 0 && db.objectStoreNames.contains('snapshots')) {
           const legacySnaps = await dbGetAll('snapshots');
