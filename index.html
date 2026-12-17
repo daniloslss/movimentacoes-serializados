@@ -868,8 +868,6 @@
     // =========================================================================
     // 0. CONFIGURAÇÃO DA NUVEM (FIXA A CONEXÃO NO GITHUB PAGES)
     // =========================================================================
-    // Configuração do projeto Firebase conectada para sincronizar entre
-    // todas as máquinas automaticamente ao abrir seu link do GitHub Pages.
     const CLOUD_CONFIG = {
       apiKey: "AIzaSyA3qdGdasTkEgNBIryE2bYz3k-6q3g8mhQ",
       authDomain: "movimentacoes-serializad-fb1d3.firebaseapp.com",
@@ -992,24 +990,24 @@
     const DEFAULT_OPERATIONS = ['SALVADOR', 'FEIRA DE SANTANA', 'ALAGOINHAS'];
 
     let db = null;
-    let catalogMap = new Map();       // sap -> { sap, modelo, familia, produto, valor }
-    let allSnapshotsMap = new Map();  // id ("OPERACAO::YYYY-MM-DD") -> snapshot descompactado
-    let selectedOperation = 'ALL';    // 'ALL' | 'SALVADOR' | 'FEIRA DE SANTANA' | 'ALAGOINHAS' | ...
+    let catalogMap = new Map();
+    let allSnapshotsMap = new Map();
+    let selectedOperation = 'ALL';
 
-    let snapshotsList = [];           // metadados ordenados por data asc para a operação selecionada
-    let snapshotsCache = new Map();   // date -> snapshot efetivo da operação selecionada (ou consolidado)
+    let snapshotsList = [];
+    let snapshotsCache = new Map();
 
     let prevDate = null;
     let currDate = null;
-    let scopeMode = 'ALL';            // 'ALL' | 'INICIALIZADO' | 'CUSTOM'
+    let scopeMode = 'ALL';
     let customStates = new Set();
     let allAvailableStates = [];
 
     let currentTab = 'summary';
-    let rightChartMode = 'dist';      // 'dist' | 'trans'
+    let rightChartMode = 'dist';
     let summarySort = { key: 'totalMov', dir: 'desc' };
 
-    let movTypeFilter = 'ALL';        // 'ALL' | 'IN' | 'OUT' | 'CHANGED'
+    let movTypeFilter = 'ALL';
     let movPage = 1;
     let invPage = 1;
     let compResult = null;
@@ -1029,7 +1027,7 @@
     let cloudError = null;
     let cloudConfigActive = null;
     let cloudWorkspaceActive = CLOUD_WORKSPACE_ID;
-    let cloudConfigSource = null;     // 'inline' | 'env' | 'idb'
+    let cloudConfigSource = null;
     let cloudUnsubs = [];
     let cloudLastSync = null;
     let cloudKnownIds = new Set();
@@ -1356,20 +1354,17 @@
       let text = String(raw || '').trim();
       if (!text) return null;
 
-      // Extrai o primeiro bloco { ... } caso o usuário cole o trecho inteiro do Firebase
       const start = text.indexOf('{');
       const end = text.lastIndexOf('}');
       if (start !== -1 && end !== -1 && end > start) {
         text = text.slice(start, end + 1);
       }
 
-      // Tenta JSON puro primeiro
       try {
         const parsed = JSON.parse(text);
         if (isValidCloudConfig(parsed)) return parsed;
       } catch (_) {}
 
-      // Converte objeto literal JS (chaves sem aspas / aspas simples / vírgula final) para JSON
       try {
         const jsonLike = text
           .replace(/\/\/[^\n]*/g, '')
@@ -1428,7 +1423,6 @@
       if (btnDisconnect) btnDisconnect.classList.toggle('hidden', cloudConfigSource !== 'idb');
       if (snippetBox) snippetBox.classList.toggle('hidden', !isValidCloudConfig(cloudConfigActive));
 
-      // Verifica se há bases locais que ainda não estão na nuvem
       if (pendingBanner && pendingText) {
         const localOnlyCount = cloudConnected
           ? Array.from(allSnapshotsMap.keys()).filter(id => !cloudKnownIds.has(id)).length
@@ -1477,7 +1471,6 @@
     }
 
     function splitRowsIntoChunks(rows) {
-      // Divide em blocos seguros para nunca ultrapassar o limite de 1 MB por documento do Firestore
       const MAX_CHARS = 350000;
       const MAX_ROWS = 1500;
       const chunks = [];
@@ -1566,7 +1559,6 @@
       cloudSyncing = true;
       updateCloudStatusUI();
       try {
-        // 1) Grava os blocos de dados (string JSON para evitar erro de array aninhado do Firestore)
         for (let i = 0; i < chunks.length; i++) {
           const chunkRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_chunks', `${docKey}__c${i}`);
           await sdk.setDoc(chunkRef, {
@@ -1577,7 +1569,6 @@
           });
         }
 
-        // 2) Grava o documento de metadados (dispara atualização em tempo real nas outras máquinas)
         const metaRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta', docKey);
         await sdk.setDoc(metaRef, {
           id: packed.id,
@@ -1691,7 +1682,6 @@
       try {
         let changed = false;
 
-        // 1) Sincroniza catálogo SAP
         const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
         const catSnap = await sdk.getDoc(catRef);
         if (catSnap.exists() && catSnap.data().itemsJson) {
@@ -1717,7 +1707,6 @@
           }
         }
 
-        // 2) Sincroniza metadados de snapshots
         const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
         const metaSnaps = await sdk.getDocs(metaCol);
 
@@ -1762,7 +1751,6 @@
       const sdk = window.__CloudSDK;
       const ws = cloudWorkspaceActive;
 
-      // Listener em tempo real para snapshots
       const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
       const unsubMeta = sdk.onSnapshot(metaCol, async (querySnap) => {
         let changed = false;
@@ -1785,7 +1773,6 @@
           }
         }
 
-        // Remove localmente apenas bases que já existiam na nuvem e foram excluídas em outra máquina
         for (const knownId of Array.from(cloudKnownIds)) {
           if (!remoteIds.has(knownId) && allSnapshotsMap.has(knownId)) {
             await dbDelete('snapshots_v2', knownId);
@@ -1806,7 +1793,6 @@
         console.warn('Listener em tempo real interrompido:', err);
       });
 
-      // Listener em tempo real para o catálogo SAP
       const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
       const unsubCat = sdk.onSnapshot(catRef, async (docSnap) => {
         if (!docSnap.exists() || !docSnap.data().itemsJson) return;
@@ -1907,7 +1893,6 @@
     }
 
     async function initCloudSync() {
-      // Prioriza a configuração fixa do seu projeto Firebase (GitHub Pages)
       if (isValidCloudConfig(CLOUD_CONFIG)) {
         await connectCloudWithConfig(CLOUD_CONFIG, CLOUD_WORKSPACE_ID, 'inline');
         return;
