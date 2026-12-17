@@ -41,7 +41,6 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
-    /* Barra de rolagem sutil */
     ::-webkit-scrollbar {
       width: 7px;
       height: 7px;
@@ -56,7 +55,6 @@
     ::-webkit-scrollbar-thumb:hover {
       background: #94a3b8;
     }
-    /* Coluna fixa em tabelas largas */
     .sticky-col {
       position: sticky;
       left: 0;
@@ -81,6 +79,11 @@
 
       <!-- Ações Principais -->
       <div class="flex items-center gap-2 shrink-0">
+        <button id="cloudStatusBtn" onclick="openCloudModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Sincronização em Nuvem">
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="cloudStatusText" class="hidden sm:inline">Modo Local</span>
+        </button>
+
         <button onclick="openUploadModal('single')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition cursor-pointer">
           <i data-lucide="upload-cloud" class="w-4 h-4"></i>
           <span>Novo Upload Atlas</span>
@@ -385,7 +388,6 @@
 
         <!-- Gráficos lado a lado -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Gráfico 1: Entradas vs Saídas por Família -->
           <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
             <h4 class="text-sm font-bold text-slate-900 mb-1">Entradas vs Saídas por Família</h4>
             <p class="text-xs text-slate-500 mb-3">Principais famílias com movimentação no período selecionado</p>
@@ -394,7 +396,6 @@
             </div>
           </div>
 
-          <!-- Gráfico 2: Distribuição por Estado / Transições -->
           <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div>
@@ -417,7 +418,6 @@
       <!-- ==================== ABA 2: MOVIMENTAÇÕES (SERIAIS) ==================== -->
       <section id="tab-movements" class="tab-panel hidden space-y-3">
         <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-3">
-          <!-- Pílulas de tipo de movimentação -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <button onclick="setMovTypeFilter('ALL')" id="pillMovAll" class="mov-pill px-3 py-1.5 rounded-full font-semibold border transition">Todas <span class="ml-1 opacity-80 tabular-nums" id="cntMovAll">0</span></button>
@@ -436,7 +436,6 @@
             </div>
           </div>
 
-          <!-- Filtros -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
             <div class="lg:col-span-2 relative">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
@@ -454,7 +453,6 @@
           </div>
         </div>
 
-        <!-- Tabela Movimentações -->
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-xs border-collapse">
@@ -474,7 +472,6 @@
               <tbody id="movTbody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
-          <!-- Paginação -->
           <div class="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <div id="movPageInfo">Mostrando 0 de 0</div>
             <div class="flex items-center gap-2">
@@ -512,7 +509,6 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <!-- Gráfico de Linha -->
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
             <h4 class="text-sm font-bold text-slate-900 mb-1">Evolução do Estoque Total</h4>
             <p class="text-xs text-slate-500 mb-3">Acompanhamento diário conforme o Escopo de Estado ativo</p>
@@ -521,10 +517,9 @@
             </div>
           </div>
 
-          <!-- Lista de Snapshots Salvos -->
           <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col">
-            <h4 class="text-sm font-bold text-slate-900 mb-1">Snapshots Salvos no Navegador</h4>
-            <p class="text-xs text-slate-500 mb-3">Armazenamento local seguro (IndexedDB)</p>
+            <h4 class="text-sm font-bold text-slate-900 mb-1">Snapshots Salvos</h4>
+            <p class="text-xs text-slate-500 mb-3">Histórico local e sincronizado em nuvem</p>
             <div id="snapshotsList" class="flex-1 overflow-y-auto space-y-2 max-h-60 text-xs"></div>
           </div>
         </div>
@@ -579,7 +574,6 @@
 
       <!-- ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ==================== -->
       <section id="tab-catalog" class="tab-panel hidden space-y-4">
-        <!-- Painel de SAPs não cadastrados -->
         <div id="uncatPanel" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5">
           <div class="flex items-center gap-2 text-rose-900 font-bold text-sm">
             <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600"></i>
@@ -588,7 +582,6 @@
           <div id="uncatList" class="flex flex-wrap gap-2"></div>
         </div>
 
-        <!-- Ações e Formulário Rápido -->
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
@@ -606,7 +599,6 @@
             </div>
           </div>
 
-          <!-- Form Adicionar/Editar -->
           <form onsubmit="saveCatalogItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
             <input id="catSap" required placeholder="Código SAP *" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
             <input id="catModelo" placeholder="Modelo" class="px-2.5 py-2 rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500" />
@@ -617,7 +609,6 @@
             </button>
           </form>
 
-          <!-- Busca e Tabela -->
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="relative w-64">
@@ -647,7 +638,7 @@
   </main>
 
   <!-- ==================== MODAL DE UPLOAD ATLAS ==================== -->
-  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="uploadModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
         <h3 id="uploadModalTitle" class="font-bold text-slate-900 text-base">Novo Upload Planilha Atlas</h3>
@@ -736,10 +727,98 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL DE SINCRONIZAÇÃO EM NUVEM ==================== -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i>
+          <h3 class="font-bold text-slate-900 text-base">Sincronização em Nuvem</h3>
+        </div>
+        <button onclick="closeCloudModal()" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 overflow-y-auto text-xs">
+        <div id="cloudStatusCard" class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span id="cloudModalDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="cloudModalStatusTitle" class="font-bold text-slate-800 text-sm">Modo Local (sem nuvem configurada)</span>
+            </div>
+            <p id="cloudModalStatusSub" class="text-slate-500">Os dados estão sendo salvos apenas neste navegador.</p>
+          </div>
+          <div id="cloudConnectedActions" class="hidden flex flex-wrap gap-2">
+            <button onclick="syncFromCloud(true)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Atualizar Agora
+            </button>
+            <button onclick="pushAllLocalToCloud()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i> Enviar Bases Locais
+            </button>
+          </div>
+        </div>
+
+        <div id="cloudPendingBanner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-wrap items-center justify-between gap-2">
+          <span id="cloudPendingText">Existem bases salvas apenas neste navegador.</span>
+          <button onclick="pushAllLocalToCloud()" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold transition">
+            Enviar para a Nuvem
+          </button>
+        </div>
+
+        <div id="cloudConfigSection" class="space-y-3 border-t border-slate-100 pt-3">
+          <div>
+            <h4 class="font-bold text-slate-800 text-sm">Conectar Banco na Nuvem (para GitHub Pages)</h4>
+            <p class="text-slate-500 mt-0.5">
+              Cole abaixo o bloco <code>firebaseConfig</code> do seu projeto (ou JSON). Depois, clique em <strong>Copiar trecho para o index.html</strong> para que qualquer computador já abra conectado automaticamente.
+            </p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block font-semibold text-slate-700">Configuração do Projeto (cole o bloco inteiro ou JSON)</label>
+            <textarea id="cloudConfigInput" rows="5" placeholder='{&#10;  "apiKey": "AIzaSy...",&#10;  "authDomain": "seu-projeto.firebaseapp.com",&#10;  "projectId": "seu-projeto",&#10;  "appId": "1:123456:web:abcdef"&#10;}' class="w-full p-2.5 rounded-lg border border-slate-300 font-mono text-[11px] focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nome do Espaço de Dados</label>
+              <input id="cloudWorkspaceInput" type="text" value="movimentacoes-serializados" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono text-xs focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div class="flex items-end gap-2">
+              <button onclick="saveAndConnectCloudConfig()" class="flex-1 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+                Testar e Conectar
+              </button>
+              <button id="btnDisconnectCloud" onclick="disconnectSavedCloudConfig()" class="hidden px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition" title="Desconectar configuração salva neste navegador">
+                Desconectar
+              </button>
+            </div>
+          </div>
+
+          <div id="cloudSnippetBox" class="hidden p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-indigo-950">Fixar em todas as máquinas (GitHub Pages):</span>
+              <button onclick="copyCloudSnippet()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar trecho para o index.html
+              </button>
+            </div>
+            <p class="text-[11px] text-indigo-900">
+              Substitua a seção <code>0. CONFIGURAÇÃO DA NUVEM</code> no seu arquivo <code>index.html</code> no GitHub pelo trecho copiado. Assim, qualquer computador que abrir o link já carrega tudo da nuvem automaticamente.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
+        <span id="cloudLastSyncLabel" class="text-slate-500">Última sincronização: -</span>
+        <button onclick="closeCloudModal()" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">Fechar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== LOADING OVERLAY ==================== -->
-  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl px-6 py-5 flex items-center gap-3.5 max-w-sm w-full">
-      <div class="w-6 h-6 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <div class="w-6 h-6 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
       <div>
         <div id="loadingTitle" class="text-sm font-bold text-slate-900">Processando planilha...</div>
         <div id="loadingSub" class="text-xs text-slate-500">Lendo registros e calculando movimentações</div>
@@ -750,8 +829,58 @@
   <!-- ==================== TOAST CONTAINER ==================== -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none"></div>
 
+  <!-- ==================== SDK DE NUVEM (FIREBASE FIRESTORE + AUTH) ==================== -->
+  <script type="module">
+    window.__cloudSDKReady = (async () => {
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
+        window.__CloudSDK = {
+          initializeApp: appMod.initializeApp,
+          getApps: appMod.getApps,
+          deleteApp: appMod.deleteApp,
+          getAuth: authMod.getAuth,
+          signInAnonymously: authMod.signInAnonymously,
+          signInWithCustomToken: authMod.signInWithCustomToken,
+          getFirestore: fsMod.getFirestore,
+          doc: fsMod.doc,
+          setDoc: fsMod.setDoc,
+          getDoc: fsMod.getDoc,
+          deleteDoc: fsMod.deleteDoc,
+          collection: fsMod.collection,
+          getDocs: fsMod.getDocs,
+          onSnapshot: fsMod.onSnapshot
+        };
+        return true;
+      } catch (err) {
+        console.warn('SDK de nuvem indisponível (modo offline):', err);
+        window.__CloudSDK = null;
+        return false;
+      }
+    })();
+  </script>
+
   <!-- ==================== JAVASCRIPT PRINCIPAL ==================== -->
   <script>
+    // =========================================================================
+    // 0. CONFIGURAÇÃO DA NUVEM (FIXA A CONEXÃO NO GITHUB PAGES)
+    // =========================================================================
+    // Configuração do projeto Firebase conectada para sincronizar entre
+    // todas as máquinas automaticamente ao abrir seu link do GitHub Pages.
+    const CLOUD_CONFIG = {
+      apiKey: "AIzaSyA3qdGdasTkEgNBIryE2bYz3k-6q3g8mhQ",
+      authDomain: "movimentacoes-serializad-fb1d3.firebaseapp.com",
+      projectId: "movimentacoes-serializad-fb1d3",
+      storageBucket: "movimentacoes-serializad-fb1d3.firebasestorage.app",
+      messagingSenderId: "330797185318",
+      appId: "1:330797185318:web:5f94943418e1d091a3e9e7",
+      measurementId: "G-SDLRY5F5D1"
+    };
+    const CLOUD_WORKSPACE_ID = 'movimentacoes-serializados';
+
     // =========================================================================
     // 1. CATÁLOGO PADRÃO (99 CÓDIGOS SAP REAIS)
     // =========================================================================
@@ -863,25 +992,24 @@
     const DEFAULT_OPERATIONS = ['SALVADOR', 'FEIRA DE SANTANA', 'ALAGOINHAS'];
 
     let db = null;
-    let catalogMap = new Map(); // sap -> { sap, modelo, familia, produto, valor }
-    let allSnapshotsMap = new Map(); // id ("OPERACAO::YYYY-MM-DD") -> snapshot descompactado
-    let selectedOperation = 'ALL'; // 'ALL' | 'SALVADOR' | 'FEIRA DE SANTANA' | 'ALAGOINHAS' | ...
+    let catalogMap = new Map();       // sap -> { sap, modelo, familia, produto, valor }
+    let allSnapshotsMap = new Map();  // id ("OPERACAO::YYYY-MM-DD") -> snapshot descompactado
+    let selectedOperation = 'ALL';    // 'ALL' | 'SALVADOR' | 'FEIRA DE SANTANA' | 'ALAGOINHAS' | ...
 
-    // Visão ativa (filtrada pela operação selecionada ou consolidada por data)
-    let snapshotsList = [];     // metadados ordenados por data asc para a operação selecionada
-    let snapshotsCache = new Map(); // date -> snapshot efetivo da operação selecionada (ou consolidado)
+    let snapshotsList = [];           // metadados ordenados por data asc para a operação selecionada
+    let snapshotsCache = new Map();   // date -> snapshot efetivo da operação selecionada (ou consolidado)
 
     let prevDate = null;
     let currDate = null;
-    let scopeMode = 'ALL'; // 'ALL' | 'INICIALIZADO' | 'CUSTOM'
+    let scopeMode = 'ALL';            // 'ALL' | 'INICIALIZADO' | 'CUSTOM'
     let customStates = new Set();
     let allAvailableStates = [];
 
     let currentTab = 'summary';
-    let rightChartMode = 'dist'; // 'dist' | 'trans'
+    let rightChartMode = 'dist';      // 'dist' | 'trans'
     let summarySort = { key: 'totalMov', dir: 'desc' };
 
-    let movTypeFilter = 'ALL'; // 'ALL' | 'IN' | 'OUT' | 'CHANGED'
+    let movTypeFilter = 'ALL';        // 'ALL' | 'IN' | 'OUT' | 'CHANGED'
     let movPage = 1;
     let invPage = 1;
     let compResult = null;
@@ -890,6 +1018,21 @@
     let chartInOut = null;
     let chartStates = null;
     let chartHistoryLine = null;
+
+    // Estado da Sincronização em Nuvem (Firebase Firestore + Auth)
+    let cloudApp = null;
+    let cloudAuth = null;
+    let cloudDb = null;
+    let cloudUser = null;
+    let cloudConnected = false;
+    let cloudSyncing = false;
+    let cloudError = null;
+    let cloudConfigActive = null;
+    let cloudWorkspaceActive = CLOUD_WORKSPACE_ID;
+    let cloudConfigSource = null;     // 'inline' | 'env' | 'idb'
+    let cloudUnsubs = [];
+    let cloudLastSync = null;
+    let cloudKnownIds = new Set();
 
     // =========================================================================
     // 3. UTILITÁRIOS E FORMATAÇÃO
@@ -1031,7 +1174,7 @@
       }
     }
 
-    function copyText(text) {
+    function copyText(text, customMsg = null) {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -1042,9 +1185,9 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        showToast(`Serial ${text} copiado!`, 'success');
+        showToast(customMsg || `Serial ${text} copiado!`, 'success');
       } catch (err) {
-        showToast('Não foi possível copiar o serial.', 'error');
+        showToast('Não foi possível copiar para a área de transferência.', 'error');
       }
     }
 
@@ -1053,7 +1196,7 @@
     // =========================================================================
     function openDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open('AtlasTrackDB', 2);
+        const req = indexedDB.open('AtlasTrackDB', 3);
         req.onupgradeneeded = (e) => {
           const idb = e.target.result;
           if (!idb.objectStoreNames.contains('catalog')) {
@@ -1064,6 +1207,9 @@
           }
           if (!idb.objectStoreNames.contains('snapshots_v2')) {
             idb.createObjectStore('snapshots_v2', { keyPath: 'id' });
+          }
+          if (!idb.objectStoreNames.contains('settings')) {
+            idb.createObjectStore('settings', { keyPath: 'key' });
           }
         };
         req.onsuccess = (e) => resolve(e.target.result);
@@ -1076,6 +1222,15 @@
         const tx = db.transaction(storeName, 'readonly');
         const req = tx.objectStore(storeName).getAll();
         req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGet(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).get(key);
+        req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       });
     }
@@ -1107,7 +1262,7 @@
       });
     }
 
-    function packSnapshot(id, date, operation, fileName, records, isSimulation = false) {
+    function packSnapshot(id, date, operation, fileName, records, isSimulation = false, uploadedAt = null) {
       return {
         id,
         date,
@@ -1115,7 +1270,7 @@
         fileName,
         count: records.length,
         isSimulation: !!isSimulation,
-        uploadedAt: new Date().toISOString(),
+        uploadedAt: uploadedAt || new Date().toISOString(),
         rows: records.map(r => [
           r.serial || '',
           r.sap || '',
@@ -1167,6 +1322,7 @@
         fileName: packed.fileName || 'Atlas.xls',
         count: records.length,
         isSimulation: !!packed.isSimulation,
+        uploadedAt: packed.uploadedAt || '',
         records
       };
     }
@@ -1178,7 +1334,607 @@
       const packed = packSnapshot(id, date, op, fileName, taggedRecords, isSimulation);
       await dbPut('snapshots_v2', packed);
       allSnapshotsMap.set(id, unpackSnapshot(packed));
+
+      if (cloudConnected && cloudDb && cloudUser && !isSimulation) {
+        await pushSnapshotToCloud(packed);
+      }
       return { op, count: taggedRecords.length };
+    }
+
+    // =========================================================================
+    // 4.5. SINCRONIZAÇÃO EM NUVEM (FIREBASE FIRESTORE + LOGIN ANÔNIMO)
+    // =========================================================================
+    function toCloudDocId(id) {
+      return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+    }
+
+    function isValidCloudConfig(cfg) {
+      return !!(cfg && typeof cfg === 'object' && cfg.apiKey && cfg.projectId && cfg.appId);
+    }
+
+    function parseCloudConfigInput(raw) {
+      let text = String(raw || '').trim();
+      if (!text) return null;
+
+      // Extrai o primeiro bloco { ... } caso o usuário cole o trecho inteiro do Firebase
+      const start = text.indexOf('{');
+      const end = text.lastIndexOf('}');
+      if (start !== -1 && end !== -1 && end > start) {
+        text = text.slice(start, end + 1);
+      }
+
+      // Tenta JSON puro primeiro
+      try {
+        const parsed = JSON.parse(text);
+        if (isValidCloudConfig(parsed)) return parsed;
+      } catch (_) {}
+
+      // Converte objeto literal JS (chaves sem aspas / aspas simples / vírgula final) para JSON
+      try {
+        const jsonLike = text
+          .replace(/\/\/[^\n]*/g, '')
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        const parsed = JSON.parse(jsonLike);
+        if (isValidCloudConfig(parsed)) return parsed;
+      } catch (_) {}
+
+      return null;
+    }
+
+    function updateCloudStatusUI() {
+      const dot = document.getElementById('cloudStatusDot');
+      const txt = document.getElementById('cloudStatusText');
+      const mDot = document.getElementById('cloudModalDot');
+      const mTitle = document.getElementById('cloudModalStatusTitle');
+      const mSub = document.getElementById('cloudModalStatusSub');
+      const actions = document.getElementById('cloudConnectedActions');
+      const pendingBanner = document.getElementById('cloudPendingBanner');
+      const pendingText = document.getElementById('cloudPendingText');
+      const btnDisconnect = document.getElementById('btnDisconnectCloud');
+      const snippetBox = document.getElementById('cloudSnippetBox');
+      const lastSyncEl = document.getElementById('cloudLastSyncLabel');
+
+      if (!dot || !txt) return;
+
+      if (cloudSyncing) {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        txt.textContent = 'Sincronizando...';
+        if (mDot) mDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        if (mTitle) mTitle.textContent = 'Sincronizando com a Nuvem...';
+      } else if (cloudConnected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        txt.textContent = 'Nuvem Ativa';
+        if (mDot) mDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        if (mTitle) mTitle.textContent = 'Nuvem Ativa (Sincronização Automática)';
+        if (mSub) mSub.textContent = `Projeto: ${cloudConfigActive?.projectId || '-'} • Espaço: ${cloudWorkspaceActive}`;
+      } else if (cloudError) {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        txt.textContent = 'Erro Nuvem';
+        if (mDot) mDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        if (mTitle) mTitle.textContent = 'Não foi possível conectar à nuvem';
+        if (mSub) mSub.textContent = cloudError;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        txt.textContent = 'Modo Local';
+        if (mDot) mDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+        if (mTitle) mTitle.textContent = 'Modo Local (sem nuvem configurada)';
+        if (mSub) mSub.textContent = 'Os dados estão sendo salvos apenas neste navegador.';
+      }
+
+      if (actions) actions.classList.toggle('hidden', !cloudConnected);
+      if (btnDisconnect) btnDisconnect.classList.toggle('hidden', cloudConfigSource !== 'idb');
+      if (snippetBox) snippetBox.classList.toggle('hidden', !isValidCloudConfig(cloudConfigActive));
+
+      // Verifica se há bases locais que ainda não estão na nuvem
+      if (pendingBanner && pendingText) {
+        const localOnlyCount = cloudConnected
+          ? Array.from(allSnapshotsMap.keys()).filter(id => !cloudKnownIds.has(id)).length
+          : 0;
+        pendingBanner.classList.toggle('hidden', localOnlyCount === 0);
+        if (localOnlyCount > 0) {
+          pendingText.textContent = `${localOnlyCount} base(s) salva(s) apenas neste navegador. Envie para a nuvem para acessar de outras máquinas.`;
+        }
+      }
+
+      if (lastSyncEl) {
+        lastSyncEl.textContent = cloudLastSync
+          ? `Última sincronização: ${cloudLastSync.toLocaleTimeString('pt-BR')}`
+          : 'Última sincronização: -';
+      }
+    }
+
+    function openCloudModal() {
+      const modal = document.getElementById('cloudModal');
+      if (!modal) return;
+      if (cloudConfigActive) {
+        const cfgInput = document.getElementById('cloudConfigInput');
+        if (cfgInput && !cfgInput.value.trim()) {
+          cfgInput.value = JSON.stringify(cloudConfigActive, null, 2);
+        }
+      }
+      const wsInput = document.getElementById('cloudWorkspaceInput');
+      if (wsInput && cloudWorkspaceActive) {
+        wsInput.value = cloudWorkspaceActive;
+      }
+      updateCloudStatusUI();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCloudModal() {
+      const modal = document.getElementById('cloudModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function stopCloudRealtimeListeners() {
+      for (const unsub of cloudUnsubs) {
+        try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+      }
+      cloudUnsubs = [];
+    }
+
+    function splitRowsIntoChunks(rows) {
+      // Divide em blocos seguros para nunca ultrapassar o limite de 1 MB por documento do Firestore
+      const MAX_CHARS = 350000;
+      const MAX_ROWS = 1500;
+      const chunks = [];
+      let current = [];
+      let estChars = 2;
+
+      for (const r of rows) {
+        const serialized = JSON.stringify(r);
+        if (current.length > 0 && (current.length >= MAX_ROWS || estChars + serialized.length + 1 > MAX_CHARS)) {
+          chunks.push(current);
+          current = [];
+          estChars = 2;
+        }
+        current.push(r);
+        estChars += serialized.length + 1;
+      }
+      if (current.length > 0 || chunks.length === 0) {
+        chunks.push(current);
+      }
+      return chunks;
+    }
+
+    async function connectCloudWithConfig(cfg, workspaceId, source = 'inline') {
+      cloudSyncing = true;
+      cloudError = null;
+      cloudConfigActive = cfg;
+      cloudWorkspaceActive = (workspaceId || CLOUD_WORKSPACE_ID).trim() || CLOUD_WORKSPACE_ID;
+      cloudConfigSource = source;
+      updateCloudStatusUI();
+
+      try {
+        if (window.__cloudSDKReady) {
+          await window.__cloudSDKReady;
+        }
+        const sdk = window.__CloudSDK;
+        if (!sdk) {
+          throw new Error('SDK do Firebase indisponível (verifique a conexão com a internet).');
+        }
+
+        stopCloudRealtimeListeners();
+        const existingApps = sdk.getApps();
+        for (const a of existingApps) {
+          try { await sdk.deleteApp(a); } catch (_) {}
+        }
+
+        cloudApp = sdk.initializeApp(cfg, 'mov-serializados-cloud');
+        cloudAuth = sdk.getAuth(cloudApp);
+        cloudDb = sdk.getFirestore(cloudApp);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && source === 'env') {
+          const cred = await sdk.signInWithCustomToken(cloudAuth, __initial_auth_token);
+          cloudUser = cred.user;
+        } else {
+          const cred = await sdk.signInAnonymously(cloudAuth);
+          cloudUser = cred.user;
+        }
+
+        cloudConnected = true;
+        cloudError = null;
+        await syncFromCloud(false);
+        startCloudRealtimeListeners();
+      } catch (err) {
+        console.error('Erro ao conectar nuvem:', err);
+        cloudConnected = false;
+        const code = err?.code || '';
+        if (code.includes('admin-restricted-operation') || code.includes('operation-not-allowed')) {
+          cloudError = 'Ative o "Login Anônimo" em Segurança → Authentication no painel do Firebase.';
+        } else if (code.includes('permission-denied')) {
+          cloudError = 'Permissão negada no Firestore. Verifique se as Regras foram publicadas no Passo 2.';
+        } else {
+          cloudError = err?.message || 'Falha de conexão com o Firebase.';
+        }
+      } finally {
+        cloudSyncing = false;
+        updateCloudStatusUI();
+      }
+    }
+
+    async function pushSnapshotToCloud(packed) {
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return false;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+      const docKey = toCloudDocId(packed.id);
+      const chunks = splitRowsIntoChunks(packed.rows || []);
+
+      cloudSyncing = true;
+      updateCloudStatusUI();
+      try {
+        // 1) Grava os blocos de dados (string JSON para evitar erro de array aninhado do Firestore)
+        for (let i = 0; i < chunks.length; i++) {
+          const chunkRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_chunks', `${docKey}__c${i}`);
+          await sdk.setDoc(chunkRef, {
+            snapshotId: packed.id,
+            chunkIndex: i,
+            rowsJson: JSON.stringify(chunks[i]),
+            updatedAt: packed.uploadedAt || new Date().toISOString()
+          });
+        }
+
+        // 2) Grava o documento de metadados (dispara atualização em tempo real nas outras máquinas)
+        const metaRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta', docKey);
+        await sdk.setDoc(metaRef, {
+          id: packed.id,
+          docKey,
+          date: packed.date,
+          operation: packed.operation,
+          fileName: packed.fileName || 'Atlas.xls',
+          count: packed.count || (packed.rows ? packed.rows.length : 0),
+          chunkCount: chunks.length,
+          uploadedAt: packed.uploadedAt || new Date().toISOString()
+        });
+
+        cloudKnownIds.add(packed.id);
+        cloudLastSync = new Date();
+        return true;
+      } catch (err) {
+        console.error('Erro ao enviar snapshot para nuvem:', err);
+        showToast('Salvo localmente, mas falhou ao enviar para a nuvem: ' + (err.message || err.code), 'warning');
+        return false;
+      } finally {
+        cloudSyncing = false;
+        updateCloudStatusUI();
+      }
+    }
+
+    async function deleteSnapshotFromCloud(id) {
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+      const docKey = toCloudDocId(id);
+
+      try {
+        const metaRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta', docKey);
+        const metaSnap = await sdk.getDoc(metaRef);
+        const chunkCount = metaSnap.exists() ? (Number(metaSnap.data().chunkCount) || 0) : 0;
+
+        for (let i = 0; i < chunkCount; i++) {
+          const chunkRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_chunks', `${docKey}__c${i}`);
+          await sdk.deleteDoc(chunkRef);
+        }
+        await sdk.deleteDoc(metaRef);
+        cloudKnownIds.delete(id);
+        cloudLastSync = new Date();
+        updateCloudStatusUI();
+      } catch (err) {
+        console.warn('Erro ao remover base da nuvem:', err);
+      }
+    }
+
+    async function pushCatalogToCloud() {
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+      try {
+        const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
+        await sdk.setDoc(catRef, {
+          itemsJson: JSON.stringify(Array.from(catalogMap.values())),
+          updatedAt: new Date().toISOString()
+        });
+        cloudLastSync = new Date();
+        updateCloudStatusUI();
+      } catch (err) {
+        console.warn('Erro ao sincronizar catálogo SAP:', err);
+      }
+    }
+
+    async function pullSnapshotFromCloud(meta) {
+      if (!cloudDb || !window.__CloudSDK || !meta || !meta.id) return false;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+      const docKey = meta.docKey || toCloudDocId(meta.id);
+      const chunkCount = Number(meta.chunkCount) || 0;
+
+      const allRows = [];
+      for (let i = 0; i < chunkCount; i++) {
+        const chunkRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_chunks', `${docKey}__c${i}`);
+        const chunkSnap = await sdk.getDoc(chunkRef);
+        if (chunkSnap.exists()) {
+          const data = chunkSnap.data();
+          if (data.rowsJson) {
+            const parsed = JSON.parse(data.rowsJson);
+            for (const row of parsed) allRows.push(row);
+          }
+        }
+      }
+
+      const packed = {
+        id: meta.id,
+        date: meta.date,
+        operation: meta.operation,
+        fileName: meta.fileName || 'Atlas.xls',
+        count: allRows.length,
+        isSimulation: false,
+        uploadedAt: meta.uploadedAt || new Date().toISOString(),
+        rows: allRows
+      };
+
+      await dbPut('snapshots_v2', packed);
+      allSnapshotsMap.set(packed.id, unpackSnapshot(packed));
+      return true;
+    }
+
+    async function syncFromCloud(showFeedback = false) {
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return;
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+
+      cloudSyncing = true;
+      updateCloudStatusUI();
+
+      try {
+        let changed = false;
+
+        // 1) Sincroniza catálogo SAP
+        const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
+        const catSnap = await sdk.getDoc(catRef);
+        if (catSnap.exists() && catSnap.data().itemsJson) {
+          const items = JSON.parse(catSnap.data().itemsJson);
+          if (Array.isArray(items) && items.length > 0) {
+            for (const item of items) {
+              const sap = normalizeSAP(item.sap);
+              if (!sap) continue;
+              const normalized = {
+                sap,
+                modelo: String(item.modelo || ''),
+                familia: String(item.familia || '-'),
+                produto: String(item.produto || '-'),
+                valor: Number(item.valor) || 0
+              };
+              const cur = catalogMap.get(sap);
+              if (!cur || cur.familia !== normalized.familia || cur.modelo !== normalized.modelo) {
+                await dbPut('catalog', normalized);
+                catalogMap.set(sap, normalized);
+                changed = true;
+              }
+            }
+          }
+        }
+
+        // 2) Sincroniza metadados de snapshots
+        const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
+        const metaSnaps = await sdk.getDocs(metaCol);
+
+        cloudKnownIds.clear();
+        let downloaded = 0;
+        for (const docSnap of metaSnaps.docs) {
+          const meta = docSnap.data();
+          if (!meta || !meta.id) continue;
+          cloudKnownIds.add(meta.id);
+
+          const local = allSnapshotsMap.get(meta.id);
+          const needsDownload = !local || (meta.uploadedAt && local.uploadedAt !== meta.uploadedAt) || local.count !== meta.count;
+          if (needsDownload) {
+            await pullSnapshotFromCloud(meta);
+            downloaded++;
+            changed = true;
+          }
+        }
+
+        cloudLastSync = new Date();
+        if (changed) refreshAll();
+        if (showFeedback) {
+          showToast(
+            downloaded > 0
+              ? `Sincronização concluída: ${downloaded} base(s) atualizada(s) da nuvem.`
+              : 'Tudo já está atualizado com a nuvem!',
+            'success'
+          );
+        }
+      } catch (err) {
+        console.error('Erro na sincronização com a nuvem:', err);
+        if (showFeedback) showToast('Erro ao sincronizar: ' + (err.message || err.code), 'error');
+      } finally {
+        cloudSyncing = false;
+        updateCloudStatusUI();
+      }
+    }
+
+    function startCloudRealtimeListeners() {
+      if (!cloudConnected || !cloudDb || !cloudUser || !window.__CloudSDK) return;
+      stopCloudRealtimeListeners();
+      const sdk = window.__CloudSDK;
+      const ws = cloudWorkspaceActive;
+
+      // Listener em tempo real para snapshots
+      const metaCol = sdk.collection(cloudDb, 'artifacts', ws, 'public', 'data', 'snapshots_meta');
+      const unsubMeta = sdk.onSnapshot(metaCol, async (querySnap) => {
+        let changed = false;
+        const remoteIds = new Set();
+
+        for (const docSnap of querySnap.docs) {
+          const meta = docSnap.data();
+          if (!meta || !meta.id) continue;
+          remoteIds.add(meta.id);
+
+          const local = allSnapshotsMap.get(meta.id);
+          const needsDownload = !local || (meta.uploadedAt && local.uploadedAt !== meta.uploadedAt) || local.count !== meta.count;
+          if (needsDownload) {
+            try {
+              await pullSnapshotFromCloud(meta);
+              changed = true;
+            } catch (err) {
+              console.warn('Falha ao baixar base em tempo real:', err);
+            }
+          }
+        }
+
+        // Remove localmente apenas bases que já existiam na nuvem e foram excluídas em outra máquina
+        for (const knownId of Array.from(cloudKnownIds)) {
+          if (!remoteIds.has(knownId) && allSnapshotsMap.has(knownId)) {
+            await dbDelete('snapshots_v2', knownId);
+            allSnapshotsMap.delete(knownId);
+            changed = true;
+          }
+        }
+
+        cloudKnownIds = remoteIds;
+        cloudLastSync = new Date();
+        if (changed) {
+          currDate = null;
+          prevDate = null;
+          refreshAll();
+        }
+        updateCloudStatusUI();
+      }, (err) => {
+        console.warn('Listener em tempo real interrompido:', err);
+      });
+
+      // Listener em tempo real para o catálogo SAP
+      const catRef = sdk.doc(cloudDb, 'artifacts', ws, 'public', 'data', 'catalog_data', 'main');
+      const unsubCat = sdk.onSnapshot(catRef, async (docSnap) => {
+        if (!docSnap.exists() || !docSnap.data().itemsJson) return;
+        try {
+          const items = JSON.parse(docSnap.data().itemsJson);
+          let changed = false;
+          for (const item of items) {
+            const sap = normalizeSAP(item.sap);
+            if (!sap) continue;
+            const normalized = {
+              sap,
+              modelo: String(item.modelo || ''),
+              familia: String(item.familia || '-'),
+              produto: String(item.produto || '-'),
+              valor: Number(item.valor) || 0
+            };
+            const cur = catalogMap.get(sap);
+            if (!cur || cur.familia !== normalized.familia || cur.modelo !== normalized.modelo) {
+              await dbPut('catalog', normalized);
+              catalogMap.set(sap, normalized);
+              changed = true;
+            }
+          }
+          if (changed) refreshAll();
+        } catch (_) {}
+      }, () => {});
+
+      cloudUnsubs.push(unsubMeta, unsubCat);
+    }
+
+    async function pushAllLocalToCloud() {
+      if (!cloudConnected || !cloudDb || !cloudUser) {
+        showToast('Conecte-se à nuvem antes de enviar as bases locais.', 'warning');
+        return;
+      }
+
+      const stored = await dbGetAll('snapshots_v2');
+      const valid = stored.filter(s => s && !s.isSimulation);
+      if (valid.length === 0) {
+        await pushCatalogToCloud();
+        showToast('Nenhuma base local para enviar. Catálogo SAP sincronizado!', 'info');
+        return;
+      }
+
+      setLoading(true, 'Enviando bases locais para a nuvem...', `0 de ${valid.length} bases enviadas`);
+      try {
+        await pushCatalogToCloud();
+        let sent = 0;
+        for (const s of valid) {
+          setLoading(true, 'Enviando bases locais para a nuvem...', `${sent + 1} de ${valid.length}: ${formatOperationLabel(s.operation)} (${fmtDateBR(s.date)})`);
+          const ok = await pushSnapshotToCloud(s);
+          if (ok) sent++;
+        }
+        showToast(`${sent} base(s) e cadastro SAP enviados para a nuvem com sucesso!`, 'success');
+      } catch (err) {
+        showToast('Erro ao enviar bases locais: ' + err.message, 'error');
+      } finally {
+        setLoading(false);
+        updateCloudStatusUI();
+      }
+    }
+
+    async function saveAndConnectCloudConfig() {
+      const raw = document.getElementById('cloudConfigInput').value;
+      const ws = (document.getElementById('cloudWorkspaceInput').value || CLOUD_WORKSPACE_ID).trim() || CLOUD_WORKSPACE_ID;
+      const parsed = parseCloudConfigInput(raw);
+      if (!parsed) {
+        showToast('Configuração inválida. Cole o objeto firebaseConfig (com apiKey, projectId e appId).', 'error');
+        return;
+      }
+
+      await dbPut('settings', { key: 'cloud_config', config: parsed, workspaceId: ws });
+      await connectCloudWithConfig(parsed, ws, 'idb');
+      if (cloudConnected) {
+        showToast('Conectado à nuvem com sucesso!', 'success');
+      } else {
+        showToast(cloudError || 'Falha ao conectar na nuvem.', 'error');
+      }
+    }
+
+    async function disconnectSavedCloudConfig() {
+      stopCloudRealtimeListeners();
+      await dbDelete('settings', 'cloud_config');
+      cloudConnected = false;
+      cloudError = null;
+      cloudConfigSource = null;
+      cloudConfigActive = null;
+      cloudKnownIds.clear();
+      document.getElementById('cloudConfigInput').value = '';
+      showToast('Configuração salva neste navegador removida.', 'info');
+      updateCloudStatusUI();
+    }
+
+    function copyCloudSnippet() {
+      if (!isValidCloudConfig(cloudConfigActive)) return;
+      const snippet = `    const CLOUD_CONFIG = ${JSON.stringify(cloudConfigActive, null, 6).replace(/\n}$/, '\n    }')};\n    const CLOUD_WORKSPACE_ID = '${cloudWorkspaceActive}';`;
+      copyText(snippet, 'Trecho CLOUD_CONFIG copiado! Cole no seu index.html.');
+    }
+
+    async function initCloudSync() {
+      // Prioriza a configuração fixa do seu projeto Firebase (GitHub Pages)
+      if (isValidCloudConfig(CLOUD_CONFIG)) {
+        await connectCloudWithConfig(CLOUD_CONFIG, CLOUD_WORKSPACE_ID, 'inline');
+        return;
+      }
+
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const envCfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const envAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : CLOUD_WORKSPACE_ID;
+          if (isValidCloudConfig(envCfg)) {
+            await connectCloudWithConfig(envCfg, envAppId, 'env');
+            return;
+          }
+        } catch (err) {
+          console.warn('Falha ao ler configuração do ambiente:', err);
+        }
+      }
+
+      try {
+        const saved = await dbGet('settings', 'cloud_config');
+        if (saved && isValidCloudConfig(saved.config)) {
+          await connectCloudWithConfig(saved.config, saved.workspaceId || CLOUD_WORKSPACE_ID, 'idb');
+          return;
+        }
+      } catch (_) {}
+
+      updateCloudStatusUI();
     }
 
     function rebuildActiveSnapshots() {
@@ -1385,7 +2141,6 @@
       let totalOut = 0, totalOutLeft = 0, totalOutToState = 0;
       let totalChanged = 0;
 
-      // 1) Percorrer Base Atual (B)
       for (const [serial, rB] of currMap.entries()) {
         const cat = getCatalogInfo(rB.sap, rB.modelo);
         if (cat.uncat && rB.sap) {
@@ -1405,7 +2160,6 @@
           const inA = rA ? isInScope(rA.estado) : false;
 
           if (inB && !inA) {
-            // Entrada no escopo
             const subType = rA ? 'Veio de Outro Estado' : 'Novo na Base';
             totalIn++;
             if (rA) totalInFromState++; else totalInNew++;
@@ -1433,7 +2187,6 @@
               dataAlt: rB.dataAlt
             });
           } else if (inB && inA && (rA.estado !== rB.estado || (selectedOperation === 'ALL' && rA.oper !== rB.oper))) {
-            // Mudou de estado ou transferiu de operação dentro do escopo
             totalChanged++;
             const f = ensureFam(cat.familia);
             f.changedCount++;
@@ -1462,7 +2215,6 @@
         }
       }
 
-      // 2) Percorrer Base Anterior (A)
       if (prevSnap) {
         for (const [serial, rA] of prevMap.entries()) {
           const inA = isInScope(rA.estado);
@@ -1477,7 +2229,6 @@
           const inB = rB ? isInScope(rB.estado) : false;
 
           if (!inB) {
-            // Saída do escopo
             const subType = rB ? 'Foi para Outro Estado' : 'Saiu da Base';
             totalOut++;
             if (rB) totalOutToState++; else totalOutLeft++;
@@ -1561,7 +2312,6 @@
     function renderOperationSelector() {
       const ops = getAllKnownOperations();
       const countByOp = new Map();
-      const latestCountByOp = new Map();
       const latestDateByOp = new Map();
 
       for (const s of allSnapshotsMap.values()) {
@@ -1569,7 +2319,6 @@
         const prevDt = latestDateByOp.get(s.operation);
         if (!prevDt || s.date > prevDt) {
           latestDateByOp.set(s.operation, s.date);
-          latestCountByOp.set(s.operation, s.count);
         }
       }
 
@@ -1902,7 +2651,6 @@
 
     function renderSummaryCharts() {
       if (!compResult) return;
-      // 1) Gráfico Entradas vs Saídas
       const movedFams = compResult.families
         .filter(f => f.inCount > 0 || f.outCount > 0)
         .sort((a, b) => (b.inCount + b.outCount) - (a.inCount + a.outCount))
@@ -1928,7 +2676,6 @@
         }
       });
 
-      // 2) Gráfico Estados ou Lista Transições
       const canvasWrap = document.getElementById('chartRightCanvasWrap');
       const transWrap = document.getElementById('transitionsListWrap');
       if (rightChartMode === 'dist') {
@@ -2111,7 +2858,7 @@
     function renderHistoryTab() {
       if (snapshotsList.length === 0) return;
       const dates = snapshotsList.map(s => s.date);
-      const famCountsByDate = new Map(); // fam -> [count_d0, count_d1, ...]
+      const famCountsByDate = new Map();
       const totalsByDate = new Array(dates.length).fill(0);
 
       dates.forEach((dt, idx) => {
@@ -2163,7 +2910,6 @@
 
       document.getElementById('historyMatrixTable').innerHTML = headHTML + bodyHTML + footHTML;
 
-      // Gráfico de linha
       if (chartHistoryLine) chartHistoryLine.destroy();
       const ctx = document.getElementById('chartHistoryLine').getContext('2d');
       chartHistoryLine = new Chart(ctx, {
@@ -2191,7 +2937,6 @@
         }
       });
 
-      // Lista de snapshots salvos (mostra todos se consolidado, ou apenas os da operação selecionada)
       const rawSnapsToShow = Array.from(allSnapshotsMap.values())
         .filter(s => selectedOperation === 'ALL' || s.operation === selectedOperation)
         .sort((a, b) => b.date.localeCompare(a.date) || a.operation.localeCompare(b.operation));
@@ -2218,6 +2963,9 @@
       if (!snap) return;
       await dbDelete('snapshots_v2', id);
       allSnapshotsMap.delete(id);
+      if (cloudConnected && cloudDb && cloudUser) {
+        await deleteSnapshotFromCloud(id);
+      }
       currDate = null;
       prevDate = null;
       showToast(`Base de ${formatOperationLabel(snap.operation)} (${fmtDateBR(snap.date)}) removida.`, 'info');
@@ -2283,7 +3031,6 @@
 
     // ==================== ABA 5: CADASTRO DE FAMÍLIAS (SAP) ====================
     function renderCatalogTable() {
-      // Painel de SAPs não cadastrados
       const uncatPanel = document.getElementById('uncatPanel');
       if (compResult && compResult.uncatSaps.size > 0) {
         uncatPanel.classList.remove('hidden');
@@ -2340,6 +3087,7 @@
       };
       await dbPut('catalog', item);
       catalogMap.set(sap, item);
+      if (cloudConnected) pushCatalogToCloud();
       e.target.reset();
       showToast(`SAP ${sap} salvo na família ${familia}.`, 'success');
       refreshAll();
@@ -2376,6 +3124,7 @@
           catalogMap.set(sap, item);
           count++;
         }
+        if (cloudConnected) pushCatalogToCloud();
         showToast(`${count} códigos SAP importados com sucesso!`, 'success');
         refreshAll();
       } catch (err) {
@@ -2394,6 +3143,7 @@
         await dbPut('catalog', item);
         catalogMap.set(item.sap, item);
       }
+      if (cloudConnected) pushCatalogToCloud();
       showToast('Catálogo padrão (99 códigos SAP) restaurado.', 'success');
       refreshAll();
     }
@@ -2677,6 +3427,9 @@
           }
         }
 
+        if (cloudConnected) {
+          await pushAllLocalToCloud();
+        }
         currDate = null;
         prevDate = null;
         showToast(`Backup restaurado com sucesso (${importedSnaps} bases).`, 'success');
@@ -2732,7 +3485,6 @@
       try {
         db = await openDB();
 
-        // Carrega ou inicializa catálogo padrão (99 SAPs)
         const storedCat = await dbGetAll('catalog');
         if (storedCat.length === 0) {
           for (const [sap, modelo, familia, produto, valor] of DEFAULT_CATALOG) {
@@ -2748,7 +3500,6 @@
           }
         }
 
-        // Migração automática de bases antigas (store v1 -> snapshots_v2)
         let storedV2 = await dbGetAll('snapshots_v2');
         if (storedV2.length === 0 && db.objectStoreNames.contains('snapshots')) {
           const legacySnaps = await dbGetAll('snapshots');
@@ -2768,7 +3519,6 @@
           storedV2 = await dbGetAll('snapshots_v2');
         }
 
-        // Carrega snapshots reais e remove eventuais simulações antigas
         allSnapshotsMap.clear();
         for (const s of storedV2) {
           if (s.isSimulation) {
@@ -2782,6 +3532,7 @@
         setupGlobalListeners();
         refreshAll();
         switchTab('summary');
+        initCloudSync();
       } catch (err) {
         console.error('Erro ao inicializar aplicação:', err);
         showToast('Erro ao carregar armazenamento local: ' + err.message, 'error');
